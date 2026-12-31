@@ -1,0 +1,20 @@
+change                       result   whole-tree  declared    lapse      
+edit README                  same     expired     kept        kept       
+edit docs                    same     expired     kept        kept       
+edit module never imported   same     expired     kept        kept       
+new note file at root        same     expired     kept        expired    
+touch a source file          same     kept        kept        kept       
+comment in a source file     same     expired     expired     expired    
+break imported module        BREAKS   expired     expired     expired    
+change test data             BREAKS   expired     kept        expired    
+delete test data             BREAKS   expired     kept        expired    
+add failing test file        BREAKS   expired     kept        expired    
+add failing conftest         BREAKS   expired     kept        expired    
+add shadowing package        BREAKS   expired     kept        expired    
+change pytest config         BREAKS   expired     kept        expired    
+
+whole-tree  missed regressions: 0   needless re-runs: 5
+declared    missed regressions: 6   needless re-runs: 1
+lapse       missed regressions: 0   needless re-runs: 2
+
+median seconds  bare=0.181  traced=0.932  check=0.032

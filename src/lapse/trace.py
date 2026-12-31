@@ -1,0 +1,210 @@
+"""Run a command under strace and turn the syscall log into dependency sets."""
+import codecs
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass, field
+
+_STR = r'"((?:[^"\\]|\\.)*)"'
+_PATH_ARG = re.compile(r"(?:(?:AT_FDCWD|\d+)<([^>]*)>, )?" + _STR)
+_FD_PATH = re.compile(r"^\d+<([^>]*)>")
+_LINE = re.compile(r"^(\d+)\s+(.*)$")
+_PY_BOOT = re.compile(r"/python\d\.\d+t?/encodings/__init__\.py$")
+_CALL = re.compile(r"^(\w+)\((.*)\)\s+= (.*)$", re.S)
+
+_WRITE_FLAGS = ("O_WRONLY", "O_RDWR", "O_CREAT")
+_MUTATORS = {"creat", "rename", "renameat", "renameat2", "unlink", "unlinkat", "mkdir",
+             "mkdirat", "rmdir", "link", "linkat", "symlink", "symlinkat", "truncate"}
+_PROBES = {"stat", "lstat", "newfstatat", "fstatat64", "statx", "access", "faccessat",
+           "faccessat2", "readlink", "readlinkat", "execve", "execveat", "statfs"}
+_FORKS = {"clone", "clone3", "fork", "vfork"}
+
+
+@dataclass
+class _Image:
+    """One executed program. Forked children share it until they exec."""
+    python: bool = False
+    bytecode_cache: bool = False
+
+    @property
+    def stat_is_shallow(self):
+        # Python without a bytecode cache opens every source it uses, so a bare stat()
+        # only asks "is it there?". Any other program (make, tsc) may trust mtimes.
+        return self.python and not self.bytecode_cache
+
+
+class TraceError(RuntimeError):
+    pass
+
+
+@dataclass
+class Observation:
+    reads: set = field(default_factory=set)     # paths whose content influenced the run
+    probes: set = field(default_factory=set)    # paths where only existence/type mattered
+    listings: set = field(default_factory=set)  # directories whose entry names were read
+    outputs: set = field(default_factory=set)   # paths the command itself produced
+    executed: set = field(default_factory=set)  # programs and scripts that were exec'd
+    consumed: set = field(default_factory=set)  # existing inputs the command removed
+    network: bool = False
+    exit_code: int = 0
+
+
+def _decode(text):
+    return os.fsdecode(codecs.escape_decode(text.encode())[0])
+
+
+def _join_resumed(lines):
+    pending = {}
+    for raw in lines:
+        match = _LINE.match(raw.rstrip("\n"))
+        if not match:
+            continue
+        pid, rest = match.groups()
+        if rest.endswith("<unfinished ...>"):
+            pending[pid] = rest[: -len("<unfinished ...>")].rstrip()
+            continue
+        if rest.startswith("<... "):
+            rest = pending.pop(pid, "") + rest.split("resumed>", 1)[-1]
+        yield pid, rest
+
+
+def parse(lines, start_cwd, strict=False):
+    obs = Observation()
+    cwd = {}
+    images = {}
+    stats = []             # (image, path): classified once every image is known
+    missing_first = set()  # first seen as "does not exist"
+    seen_ok = set()        # first seen as existing
+
+    def read(path, ok):
+        if path in obs.outputs:
+            return
+        if path not in missing_first and path not in seen_ok:
+            (seen_ok if ok else missing_first).add(path)
+        obs.reads.add(path)
+
+    def wrote(path):
+        # A file that existed and was read before being truncated stays a dependency.
+        if path not in seen_ok:
+            obs.outputs.add(path)
+            obs.reads.discard(path)
+
+    for pid, rest in _join_resumed(lines):
+        match = _CALL.match(rest)
+        if not match:
+            continue
+        name, args, ret = match.groups()
+        ok = not ret.startswith(("-1", "?"))
+        here = cwd.get(pid, start_cwd)
+        if name in _FORKS:
+            if ok:
+                child = ret.split()[0].split("<")[0]
+                cwd.setdefault(child, here)
+                images.setdefault(child, images.setdefault(pid, _Image()))
+            continue
+        if name == "connect":
+            if "AF_INET" in args and not re.search(r'"127\.|"::1"', args):
+                obs.network = True
+            continue
+        fd = _FD_PATH.match(args)
+        if name == "getdents64":
+            if ok and fd:
+                obs.listings.add(_decode(fd.group(1)))
+            continue
+        if name == "fchdir":
+            if ok and fd:
+                cwd[pid] = _decode(fd.group(1))
+            continue
+        found = _PATH_ARG.findall(args)
+        if args.startswith("AT_FDCWD<"):
+            here = cwd[pid] = _decode(args[len("AT_FDCWD<"):].split(">", 1)[0])
+        if not found:
+            continue
+        if name in ("execve", "execveat"):
+            found = found[:1]  # the rest is argv
+        if name in ("symlink", "symlinkat"):
+            found = found[-1:]  # the first string is the link's content
+        # shortcut: normpath mis-resolves "symlinkdir/.."; use realpath per component if it bites
+        paths = [os.path.normpath(os.path.join(_decode(base) if base else here, _decode(p)))
+                 for base, p in found if p]
+        if not paths:
+            continue
+        if name == "chdir":
+            read(paths[0], ok)
+            if ok:
+                cwd[pid] = paths[0]
+        elif name in ("open", "openat", "openat2"):
+            # O_RDWR without truncation may well read what is there: keep it as a dependency.
+            # Only O_TRUNC/O_EXCL destroy what was there; other write opens (append, touch)
+            # leave it, so later reads still count. O_RDWR may read it right away.
+            replaces = "O_TRUNC" in args or "O_EXCL" in args
+            if "EEXIST" in ret:
+                read(paths[0], True)
+            elif replaces or ("O_CREAT" in args and paths[0] in missing_first):
+                if ok:
+                    wrote(paths[0])
+            elif "O_RDWR" in args or not any(flag in args for flag in _WRITE_FLAGS):
+                read(paths[0], ok)
+                image = images.setdefault(pid, _Image())
+                if ok and _PY_BOOT.search(paths[0]):
+                    image.python = True
+                if ok and paths[0].endswith(".pyc"):
+                    image.bytecode_cache = True
+        elif name in _MUTATORS:
+            if "EEXIST" in ret:
+                read(paths[-1], True)
+            if ok:
+                if name.startswith(("rename", "link")):
+                    read(paths[0], True)
+                if name.startswith(("rename", "unlink", "rmdir")) and paths[0] in seen_ok:
+                    obs.consumed.add(paths[0])
+                for path in paths[1:] if name.startswith("link") else paths:
+                    wrote(path)
+        elif name in ("execve", "execveat"):
+            read(paths[0], ok)
+            if ok:
+                images[pid] = _Image()
+                obs.executed.add(paths[0])
+        elif name in _PROBES:
+            if paths[0] not in obs.outputs:
+                if paths[0] not in missing_first and paths[0] not in seen_ok:
+                    (seen_ok if ok else missing_first).add(paths[0])
+                stats.append((images.setdefault(pid, _Image()), paths[0]))
+    for image, path in stats:
+        if path in obs.outputs or path in obs.reads:
+            continue
+        (obs.probes if image.stat_is_shallow and not strict else obs.reads).add(path)
+    obs.probes -= obs.reads
+    return obs
+
+
+def resolve(program, cwd):
+    """The executable `program` means when run from `cwd`."""
+    return shutil.which(os.path.join(cwd, program) if os.sep in program else program)
+
+
+def run(command, cwd, strict=False, stdout=None):
+    """Execute `command` (argv list) under strace and return what it touched."""
+    if not shutil.which("strace"):
+        raise TraceError("strace not found (Linux only; e.g. apt install strace)")
+    if not resolve(command[0], cwd):
+        raise TraceError(f"command not found: {command[0]}")
+    with tempfile.TemporaryDirectory() as tmp:
+        log = os.path.join(tmp, "trace")
+        proc = subprocess.run(
+            ["strace", "-f", "-qq", "-y", "-s", "4096", "-o", log,
+             "-e", "trace=%file,%process,getdents64,fchdir,connect", "--", *command],
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,  # piped input cannot be tracked, so there is none
+            stdout=stdout,
+            env=None if strict else {**os.environ, "PYTHONDONTWRITEBYTECODE": "1",
+                                     "PYTHONPYCACHEPREFIX": os.path.join(tmp, "pyc")},
+        )
+        if not os.path.exists(log) or os.path.getsize(log) == 0:
+            raise TraceError("strace could not trace (ptrace forbidden in this sandbox?)")
+        with open(log, encoding="utf-8", errors="surrogateescape") as handle:
+            obs = parse(handle, cwd, strict)
+    obs.exit_code = proc.returncode
+    return obs

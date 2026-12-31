@@ -1,0 +1,16 @@
+# Feuille de route
+
+Par ordre de priorité.
+
+1. **Valider l'idée sur de vraies sessions d'agents** : à quelle fréquence un « tests OK » est-il
+   périmé, et le hook change-t-il le comportement ? Sans cette mesure, le reste attend.
+2. **Élargir le banc** à des dépôts réels et à des mutations que l'auteur n'a pas choisies
+   (historique git : rejouer des commits et comparer à la vérité terrain).
+3. **Réduire le surcoût** : filtrage `seccomp-bpf` (`strace --seccomp-bpf`), cache de hachage.
+4. **Dépendances plus fines** : au niveau de la fonction pour Python, afin qu'un commentaire
+   ne périme plus rien.
+5. **Autres langages** : vérifier Node, Go, Rust (leurs caches peuvent rendre le mode prudent
+   trop bruyant). Non testés à ce jour.
+6. **Étendre aux observations de l'agent** : périmer aussi « j'ai lu ce fichier » ou
+   « aucun appelant trouvé » (un `grep` passé par `lapse` l'est déjà).
+7. macOS / Windows, serveur MCP : seulement si des utilisateurs le demandent.
