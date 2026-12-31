@@ -184,7 +184,7 @@ def parse(lines, start_cwd, strict=False):
 
 def resolve(program, cwd):
     """The executable `program` means when run from `cwd`."""
-    return shutil.which(os.path.join(cwd, program) if os.sep in program else program)
+    return shutil.which(os.path.join(cwd, program) if os.path.dirname(program) else program)
 
 
 def available():

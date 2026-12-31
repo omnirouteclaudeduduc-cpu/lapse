@@ -2,20 +2,15 @@
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 
 import pytest
 
-from lapse import receipts
+from lapse import receipts, trace
 from lapse.cli import main
 
-pytestmark = pytest.mark.skipif(
-    not shutil.which("strace") or subprocess.run(
-        ["strace", "-qq", "-o", os.devnull, "true"], capture_output=True).returncode != 0,
-    reason="needs a working strace",
-)
+pytestmark = pytest.mark.skipif(not trace.available(), reason="needs Linux with a working strace")
 
 APP = """import os
 from helper import double

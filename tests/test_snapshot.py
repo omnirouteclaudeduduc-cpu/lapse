@@ -70,6 +70,15 @@ def test_python_package_folders_are_watched(project):
     assert any("site-packages" in path or "dist-packages" in path for path in watched)
 
 
+def test_relative_program_is_found_from_the_project(project, monkeypatch):
+    name, body = ("t.bat", "@exit 0\n") if os.name == "nt" else ("t", "#!/bin/sh\n")
+    put(project, name, body)
+    os.chmod(os.path.join(project, name), 0o755)
+    monkeypatch.chdir(os.path.dirname(project))
+    assert receipts.record(project, ["./" + name], "c")["exit_code"] == 0
+    assert state(project) == "PASS"
+
+
 def test_failure_and_timeout(project):
     assert record(project, "-c", "raise SystemExit(3)")["exit_code"] == 3
     assert state(project) == "FAIL"
