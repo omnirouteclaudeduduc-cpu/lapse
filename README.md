@@ -49,7 +49,7 @@ Aucune dépendance Python. `python tools/build.py` fabrique les deux paquets dan
 
 | Vous utilisez | Installer | Ce que vous obtenez |
 |---|---|---|
-| Application Claude Desktop (chat) | `lapse.mcpb` : Paramètres → Extensions → Paramètres avancés → Installer une extension, puis choisir le dossier de vos projets | outils `lapse_run`, `lapse_check`, `lapse_forget` |
+| Application Claude Desktop (chat) | `lapse.mcpb` : Paramètres → Application de bureau → Extensions « Gérer » (ou Paramètres → Extensions) → Paramètres avancés → Installer une extension, puis choisir le dossier de vos projets | outils `lapse_run`, `lapse_check`, `lapse_forget` |
 | Claude Code | `/plugin marketplace add omnirouteclaudeduduc-cpu/lapse` puis `/plugin install lapse@lapse` | les mêmes outils, une consigne (skill) et un hook `Stop` automatique |
 
 `lapse-plugin.zip` contient le même plugin pour un envoi par fichier. Sous macOS ou Linux sans
