@@ -3,7 +3,9 @@ import codecs
 import os
 import re
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass, field
 
@@ -185,7 +187,35 @@ def resolve(program, cwd):
     return shutil.which(os.path.join(cwd, program) if os.sep in program else program)
 
 
-def run(command, cwd, strict=False, stdout=None):
+def available():
+    """Can syscalls be observed here? (Linux with a working strace.)"""
+    if not sys.platform.startswith("linux") or not shutil.which("strace"):
+        return False
+    probe = subprocess.run(["strace", "-qq", "-o", os.devnull, "true"], capture_output=True,
+                           stdin=subprocess.DEVNULL)
+    return probe.returncode == 0
+
+
+def execute(argv, timeout=None, **options):
+    """subprocess.run without stdin, killing the whole process tree on timeout."""
+    with subprocess.Popen(argv, stdin=subprocess.DEVNULL,  # piped input cannot be tracked
+                          start_new_session=os.name == "posix" and timeout is not None,
+                          **options) as proc:
+        try:
+            return proc.wait(timeout)
+        except BaseException as error:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True,
+                               stdin=subprocess.DEVNULL)
+            elif timeout is not None:
+                os.killpg(proc.pid, signal.SIGKILL)
+            proc.kill()
+            if isinstance(error, subprocess.TimeoutExpired):
+                raise TraceError(f"timed out after {timeout}s, nothing recorded") from None
+            raise
+
+
+def run(command, cwd, strict=False, stdout=None, stderr=None, timeout=None):
     """Execute `command` (argv list) under strace and return what it touched."""
     if not shutil.which("strace"):
         raise TraceError("strace not found (Linux only; e.g. apt install strace)")
@@ -193,12 +223,10 @@ def run(command, cwd, strict=False, stdout=None):
         raise TraceError(f"command not found: {command[0]}")
     with tempfile.TemporaryDirectory() as tmp:
         log = os.path.join(tmp, "trace")
-        proc = subprocess.run(
+        code = execute(
             ["strace", "-f", "-qq", "-y", "-s", "4096", "-o", log,
              "-e", "trace=%file,%process,getdents64,fchdir,connect", "--", *command],
-            cwd=cwd,
-            stdin=subprocess.DEVNULL,  # piped input cannot be tracked, so there is none
-            stdout=stdout,
+            timeout, cwd=cwd, stdout=stdout, stderr=stderr,
             env=None if strict else {**os.environ, "PYTHONDONTWRITEBYTECODE": "1",
                                      "PYTHONPYCACHEPREFIX": os.path.join(tmp, "pyc")},
         )
@@ -206,5 +234,5 @@ def run(command, cwd, strict=False, stdout=None):
             raise TraceError("strace could not trace (ptrace forbidden in this sandbox?)")
         with open(log, encoding="utf-8", errors="surrogateescape") as handle:
             obs = parse(handle, cwd, strict)
-    obs.exit_code = proc.returncode
+    obs.exit_code = code
     return obs

@@ -1,0 +1,2 @@
+{"hooks": {"Stop": [{"hooks": [{"type": "mcp_tool", "server": "plugin:lapse:lapse", "tool": "lapse_hook",
+  "input": {"project": "${cwd}", "stop_hook_active": "${stop_hook_active}"}}]}]}}

@@ -4,7 +4,7 @@ import os
 import shlex
 import sys
 
-from . import __version__, receipts, trace
+from . import __version__, mcp, receipts, trace
 
 
 def _parser():
@@ -17,12 +17,15 @@ def _parser():
     run.add_argument("-e", "--env", action="append", default=[], help="extra variable to track")
     run.add_argument("--strict", action="store_true",
                      help="any stat() makes the file content a dependency")
+    run.add_argument("-i", "--ignore", action="append", default=[],
+                     help="file or folder name to leave out in snapshot mode (logs, build output)")
     run.add_argument("command", nargs=argparse.REMAINDER)
     check = sub.add_parser("check", help="tell which results still hold")
     mode = check.add_mutually_exclusive_group()
     mode.add_argument("--json", action="store_true")
     mode.add_argument("--hook", action="store_true", help="act as a Claude Code Stop hook")
     check.add_argument("--rerun", action="store_true", help="re-execute stale results first")
+    sub.add_parser("mcp", help="serve lapse to Claude as MCP tools (stdio)")
     forget = sub.add_parser("forget", help="drop a recorded claim")
     forget.add_argument("claim")
     return parser
@@ -33,10 +36,10 @@ def _run(root, args):
     if not command:
         raise trace.TraceError("nothing to run: lapse run -- <command>")
     claim = args.claim or shlex.join(command)
-    receipt = receipts.record(root, command, claim, args.env, args.strict)
+    receipt = receipts.record(root, command, claim, args.env, args.strict, args.ignore)
     print(f"lapse: exit={receipt['exit_code']} files={len(receipt['files'])} "
-          f"dirs={len(receipt['listings'])} claim={claim!r}", file=sys.stderr)
-    for note in receipt["unstable"]:
+          f"dirs={len(receipt['listings'])} mode={receipt['backend']} claim={claim!r}", file=sys.stderr)
+    for note in receipt["unstable"][:5]:
         print(f"lapse: cannot certify, {note}", file=sys.stderr)
     code = receipt["exit_code"]
     return code if code >= 0 else 128 - code
@@ -49,13 +52,9 @@ def _check(root, args):
                 return 0  # already blocked once: never trap the agent in a loop
         except (ValueError, AttributeError):
             pass
-    stored = receipts.load(root)
     if args.rerun:
-        for claim, receipt in stored.items():
-            if receipts.reasons(receipt, root):  # keep stdout clean for --json
-                receipts.record(root, receipt["command"], claim, list(receipt["env"]),
-                                receipt["strict"], stdout=2)
-        stored = receipts.load(root)
+        receipts.rerun_stale(root, stdout=2)  # keep stdout clean for --json
+    stored = receipts.load(root)
     results = {claim: receipts.status(r, root) for claim, r in stored.items()}
     bad = {c: v for c, v in results.items() if v[0] != "PASS"}
     if args.hook:
@@ -80,7 +79,13 @@ def _check(root, args):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):  # a Windows console may not encode every path
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     args = _parser().parse_args(argv)
+    if args.action == "mcp":
+        mcp.serve()
+        return 0
     root = os.path.realpath(args.root)
     try:
         if args.action == "run":

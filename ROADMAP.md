@@ -13,4 +13,5 @@ Par ordre de priorité.
    trop bruyant). Non testés à ce jour.
 6. **Étendre aux observations de l'agent** : périmer aussi « j'ai lu ce fichier » ou
    « aucun appelant trouvé » (un `grep` passé par `lapse` l'est déjà).
-7. macOS / Windows, serveur MCP : seulement si des utilisateurs le demandent.
+7. **Windows et macOS : observer au lieu de tout photographier** (ETW, `fs_usage`), et essayer
+   l'extension dans Claude Desktop sur une vraie machine.

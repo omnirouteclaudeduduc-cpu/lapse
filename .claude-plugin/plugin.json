@@ -1,0 +1,19 @@
+{
+  "name": "lapse",
+  "version": "0.2.0",
+  "description": "Test and build results that expire when what they depended on changes",
+  "author": {
+    "name": "lapse contributors"
+  },
+  "repository": "https://github.com/omnirouteclaudeduduc-cpu/lapse",
+  "license": "MIT",
+  "mcpServers": {
+    "lapse": {
+      "command": "${LAPSE_PYTHON:-python}",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/scripts/lapse.py",
+        "mcp"
+      ]
+    }
+  }
+}

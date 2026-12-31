@@ -1,0 +1,5 @@
+{
+  "name": "lapse",
+  "owner": {"name": "omnirouteclaudeduduc-cpu"},
+  "plugins": [{"name": "lapse", "source": "./", "description": "Test and build results that expire when what they depended on changes"}]
+}

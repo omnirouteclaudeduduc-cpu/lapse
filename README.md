@@ -6,8 +6,8 @@
 
 *Un résultat de vérification reste valable jusqu'à ce qu'un élément réellement observé change.*
 
-`lapse` exécute une commande (tests, build, linter, script) sous `strace`, note tout ce dont
-elle a dépendu, puis répond à tout moment et en quelques dizaines de millisecondes à la
+`lapse` exécute une commande (tests, build, linter, script), note ce dont elle a dépendu
+(sous Linux, en l'observant avec `strace`), puis répond à tout moment et en quelques dizaines de millisecondes à la
 question : **« ce résultat est-il encore vrai ? »**
 
 ```console
@@ -42,9 +42,39 @@ Ce qui est observé :
 Quand `lapse` ne peut pas certifier (accès réseau, fichier modifié pendant l'exécution,
 entrée supprimée par la commande), le résultat est `STALE`, jamais `PASS`.
 
-## Installation
+## Brancher à Claude
 
-Prérequis : Linux, Python ≥ 3.11, `strace` (`sudo apt install strace`). Aucune dépendance Python.
+Prérequis : **Python ≥ 3.11** sur l'ordinateur (sous Windows, cocher « Add python.exe to PATH »).
+Aucune dépendance Python. `python tools/build.py` fabrique les deux paquets dans `dist/`.
+
+| Vous utilisez | Installer | Ce que vous obtenez |
+|---|---|---|
+| Application Claude Desktop (chat) | `lapse.mcpb` : Paramètres → Extensions → Paramètres avancés → Installer une extension, puis choisir le dossier de vos projets | outils `lapse_run`, `lapse_check`, `lapse_forget` |
+| Claude Code | `/plugin marketplace add omnirouteclaudeduduc-cpu/lapse` puis `/plugin install lapse@lapse` | les mêmes outils, une consigne (skill) et un hook `Stop` automatique |
+
+`lapse-plugin.zip` contient le même plugin pour un envoi par fichier. Sous macOS ou Linux sans
+commande `python`, définir `LAPSE_PYTHON=python3` avant de lancer Claude Code.
+
+Demandez ensuite : « Lance les tests de ce projet avec lapse », puis, plus tard,
+« Est-ce que c'est toujours vrai ? ».
+
+**Deux modes**, choisis automatiquement et affichés dans chaque résultat :
+
+| Mode | Où | Ce qui périme un résultat |
+|---|---|---|
+| `observe` | Linux avec `strace` | seulement ce que la commande a réellement consulté |
+| `snapshot` | Windows, macOS, sans `strace` | **n'importe quel** changement dans le projet |
+
+Le mode `snapshot` est plus prudent et moins fin : modifier le README périme tout. Il suit les
+fichiers et dossiers du projet, le programme lancé et, pour une commande `python`, la liste des
+paquets installés. Il **ne suit pas** les autres fichiers hors du projet ni le réseau, et un
+fichier modifié puis remis à l'identique pendant l'exécution passe inaperçu. Si une commande écrit
+des journaux ou des fichiers de build dans le projet, ignorez-les (`--ignore nom`), sinon le
+résultat reste `STALE`. `.git`, `__pycache__`, `.pytest_cache` et `.lapse` sont ignorés.
+
+## Installation en ligne de commande
+
+Prérequis : Python ≥ 3.11 ; pour le mode `observe`, Linux et `strace` (`sudo apt install strace`).
 
 ```sh
 git clone https://github.com/omnirouteclaudeduduc-cpu/lapse.git
@@ -84,7 +114,7 @@ standard** : une entrée redirigée ne pourrait pas être suivie.
 > Lance les vérifications avec `lapse run -c "<ce que ça prouve>" -- <commande>`.
 > Avant d'annoncer qu'une chose fonctionne, lance `lapse check`.
 
-Pour Claude Code, un hook `Stop` peut l'imposer (`.claude/settings.json`) :
+Sans le plugin, un hook `Stop` de Claude Code peut l'imposer (`.claude/settings.json`) :
 
 ```json
 {"hooks": {"Stop": [{"hooks": [
@@ -92,8 +122,12 @@ Pour Claude Code, un hook `Stop` peut l'imposer (`.claude/settings.json`) :
 ]}]}}
 ```
 
-Il bloque **une fois** la fin du tour s'il reste un résultat périmé ou en échec. La logique du
-hook est testée unitairement, **pas dans une vraie session Claude Code**.
+Il bloque **une fois** la fin du tour s'il reste un résultat périmé ou en échec. Le hook du plugin
+a été vérifié dans une session Claude Code 2.1.358 sous Linux avec un faux modèle local. L'extension
+`.mcpb` n'a **pas été essayée dans l'application Claude Desktop**.
+
+Un résultat enregistré en ligne de commande puis vérifié par Claude peut apparaître `STALE` parce
+que les variables d'environnement diffèrent : enregistrez et vérifiez par la même voie.
 
 ## Mesures
 
@@ -131,11 +165,13 @@ Sur click, modifier le README laisse `PASS` ; modifier `src/click/core.py` donne
   (tout `stat` compte alors comme une lecture).
 - Les autres programmes sont traités en mode prudent : un `stat` compte comme une lecture.
 - Chemins contenant `..` après un lien symbolique : résolution approximative.
-- Windows et macOS : non pris en charge.
+- Windows et macOS : mode `snapshot` seulement (voir plus haut).
 
 ## Sécurité
 
-`lapse run` et `check --rerun` **exécutent des commandes**. `.lapse/` s'ignore lui-même dans
+`lapse run`, `check --rerun` et l'outil `lapse_run` **exécutent des commandes**, sans bac à sable :
+lisez la commande avant de l'autoriser dans Claude. Le dossier choisi à l'installation de
+l'extension limite les projets acceptés, pas ce que la commande peut faire. `.lapse/` s'ignore lui-même dans
 git ; ne lancez pas `--rerun` sur un dossier `.lapse/` venant d'une source inconnue.
 
 ## Antériorité

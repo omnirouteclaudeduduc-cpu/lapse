@@ -1,4 +1,10 @@
+import os
+
+import pytest
+
 from lapse.trace import parse
+
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="strace logs only exist on POSIX paths")
 
 CWD = "/p"
 

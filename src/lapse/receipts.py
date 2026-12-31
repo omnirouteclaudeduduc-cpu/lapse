@@ -1,14 +1,20 @@
 """Receipts: record what a verification depended on, and tell whether it still holds."""
 import contextlib
-import fcntl
 import hashlib
 import json
 import os
+import re
 import stat
+import subprocess
 import tempfile
 import time
 
 from . import trace
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 STORE = ".lapse"
 IGNORED_NAMES = {"__pycache__", ".pytest_cache", STORE}
@@ -98,7 +104,10 @@ def _locked(root):
     with open(os.path.join(root, STORE, ".gitignore"), "w") as handle:
         handle.write("*\n")
     with open(os.path.join(root, STORE, "lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        if os.name == "nt":
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)  # released on close
+        else:
+            fcntl.flock(lock, fcntl.LOCK_EX)
         yield
 
 
@@ -125,15 +134,21 @@ def forget(root, claim):
     return found
 
 
-def record(root, command, claim, extra_env=(), strict=False, stdout=None):
-    root = os.path.realpath(root)
+def backend():
+    """"observe" (strace: precise) or "snapshot" (any OS: the whole project is an input)."""
+    forced = os.environ.get("LAPSE_BACKEND")
+    if forced in ("observe", "snapshot"):
+        return forced
+    return "observe" if trace.available() else "snapshot"
+
+
+def _observe(root, command, strict, ignore, **options):
     with _locked(root):
         stamp = os.path.join(root, STORE, "stamp")
         with open(stamp, "w"):
             pass
         started = os.stat(stamp).st_mtime_ns
-    resolved = trace.resolve(command[0], root)
-    obs = trace.run(command, root, strict, stdout)
+    obs = trace.run(command, root, strict, **options)
     obs.reads |= _interpreters(obs.executed, root)
 
     unstable = ["used the network"] if obs.network else []
@@ -154,12 +169,71 @@ def record(root, command, claim, extra_env=(), strict=False, stdout=None):
             continue
         excluded = sorted(os.path.basename(o) for o in obs.outputs if os.path.dirname(o) == path)
         listings[path] = {"excluded": excluded, "state": listing_state(path, excluded)}
+    return obs.exit_code, unstable, files, listings
+
+
+def _site_dirs(program):
+    """Where a Python command's installed packages live (their names carry the versions)."""
+    if not re.fullmatch(r"(python|pypy)[\d.]*(\.exe)?|py\.exe", os.path.basename(program).lower()):
+        return []
+    code = "import json,site;print(json.dumps(site.getsitepackages()+[site.getusersitepackages()]))"
+    try:
+        out = subprocess.run([program, "-c", code], capture_output=True, text=True, timeout=30,
+                             stdin=subprocess.DEVNULL)
+        return json.loads(out.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+
+
+def _scan(root, ignore, with_git):
+    skip = IGNORED_NAMES | set(ignore) | (set() if with_git else {".git"})
+    files, listings = {}, {}
+    for base, dirs, names in os.walk(root):
+        # Linked directories are recorded as entries but not walked into.
+        links = [d for d in dirs if os.path.islink(os.path.join(base, d))]
+        dirs[:] = sorted(d for d in dirs if d not in skip and d not in links)
+        excluded = sorted(skip)  # by name, so one that appears later changes nothing
+        listings[base] = {"excluded": excluded, "state": listing_state(base, excluded)}
+        for name in sorted([*names, *links]):
+            if name not in skip:
+                path = os.path.join(base, name)
+                files[path] = file_state(path)
+    return files, listings
+
+
+def _snapshot(root, command, strict, ignore, stdout=None, stderr=None, timeout=None):
+    program = trace.resolve(command[0], root)
+    if not program:
+        raise trace.TraceError(f"command not found: {command[0]}")
+    with_git = os.path.basename(program).lower().startswith("git")
+    before, _ = _scan(root, ignore, with_git)
+    code = trace.execute([program, *command[1:]], timeout, cwd=root, stdout=stdout, stderr=stderr)
+    files, listings = _scan(root, ignore, with_git)
+    # Without observing the run, a change made while it ran cannot be told apart from an output.
+    moved = sorted(p for p in before.keys() | files.keys() if before.get(p) != files.get(p))
+    unstable = [f"changed during the run (run again, or --ignore it): {p}" for p in moved]
+    for path in [program, *_interpreters([program], root)]:
+        files[path] = file_state(path)
+    for path in _site_dirs(program):
+        listings[path] = {"excluded": [], "state": listing_state(path, [])}
+    return code, unstable, files, listings
+
+
+def record(root, command, claim, extra_env=(), strict=False, ignore=(), **options):
+    root = os.path.realpath(root)
+    os.makedirs(os.path.join(root, STORE), exist_ok=True)
+    resolved = trace.resolve(command[0], root)
+    used = backend()
+    observe = _observe if used == "observe" else _snapshot
+    code, unstable, files, listings = observe(root, command, strict, ignore, **options)
 
     receipt = {
         "command": list(command),
+        "backend": used,
         "strict": strict,
+        "ignore": list(ignore),
         "resolved": resolved,
-        "exit_code": obs.exit_code,
+        "exit_code": code,
         "recorded_at": int(time.time()),
         "unstable": unstable,
         "env": _env_state(dict.fromkeys((*ENV_DEFAULTS, *extra_env))),
@@ -171,6 +245,13 @@ def record(root, command, claim, extra_env=(), strict=False, stdout=None):
         receipts[claim] = receipt
         _save(root, receipts)
     return receipt
+
+
+def rerun_stale(root, **options):
+    for claim, receipt in load(root).items():
+        if reasons(receipt, root):
+            record(root, receipt["command"], claim, list(receipt["env"]), receipt["strict"],
+                   receipt.get("ignore", ()), **options)
 
 
 def reasons(receipt, root):
