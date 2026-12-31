@@ -42,10 +42,15 @@ Ce qui est observé :
 Quand `lapse` ne peut pas certifier (accès réseau, fichier modifié pendant l'exécution,
 entrée supprimée par la commande), le résultat est `STALE`, jamais `PASS`.
 
+## Télécharger
+
+[Dernière version](https://github.com/omnirouteclaudeduduc-cpu/lapse/releases/latest) :
+`lapse.mcpb` (extension Claude Desktop) et `lapse-plugin.zip` (plugin Claude).
+
 ## Brancher à Claude
 
 Prérequis : **Python ≥ 3.11** sur l'ordinateur (sous Windows, cocher « Add python.exe to PATH »).
-Aucune dépendance Python. `python tools/build.py` fabrique les deux paquets dans `dist/`.
+Aucune dépendance Python. `python tools/build.py` fabrique aussi les deux paquets dans `dist/`.
 
 | Vous utilisez | Installer | Ce que vous obtenez |
 |---|---|---|
@@ -123,8 +128,9 @@ Sans le plugin, un hook `Stop` de Claude Code peut l'imposer (`.claude/settings.
 ```
 
 Il bloque **une fois** la fin du tour s'il reste un résultat périmé ou en échec. Le hook du plugin
-a été vérifié dans une session Claude Code 2.1.358 sous Linux avec un faux modèle local. L'extension
-`.mcpb` n'a **pas été essayée dans l'application Claude Desktop**.
+a été vérifié dans une session Claude Code 2.1.358 sous Linux avec un faux modèle local. Sous Windows,
+le serveur du plugin démarre dans Claude Desktop ; le hook n'y a pas été essayé. L'extension `.mcpb`
+n'a **pas été essayée dans l'application**.
 
 Un résultat enregistré en ligne de commande puis vérifié par Claude peut apparaître `STALE` parce
 que les variables d'environnement diffèrent : enregistrez et vérifiez par la même voie.
