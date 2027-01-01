@@ -93,7 +93,7 @@ def _install(log_path):
                     argv = [first, *rest.split()]
                 spawned(args[0] or argv[0], argv, event == "subprocess.Popen")
             elif event in ("os.exec", "os.posix_spawn"):
-                spawned(args[0], args[1], True)
+                spawned(args[0], args[1], False)  # subprocess may announce both
             elif event in ("os.system", "os.startfile", "os.spawn"):
                 note("X", event)
             elif event == "socket.connect":
