@@ -1,0 +1,36 @@
+itsdangerous-2.1.0: mode=observe lapse=PASS []
+  33 changes, 5 change the answer: missed 0 [], needless 14, right 19
+  seconds: bare=0.71  first=2.01  next=1.06
+click-8.1.7: mode=observe lapse=PASS []
+  101 changes, 9 change the answer: missed 0 [], needless 69, right 32
+  seconds: bare=0.88  first=2.07  next=1.71
+cobra-v1.8.0: mode=observe lapse=PASS []
+  24 changes, 5 change the answer: missed 0 [], needless 13, right 11
+  seconds: bare=0.10  first=0.86  next=0.81
+qs-6.13.0: mode=observe lapse=PASS []
+  12 changes, 1 change the answer: missed 0 [], needless 4, right 8
+  seconds: bare=0.22  first=0.54  next=0.53
+semver-1.0.22: mode=observe lapse=PASS []
+  8 changes, 0 change the answer: missed 0 [], needless 7, right 1  (not restored: changed: /root/.cargo/.global-cache)
+  seconds: bare=0.22  first=1.33  next=1.24
+itsdangerous-2.1.0: mode=python lapse=PASS []
+  33 changes, 5 change the answer: missed 0 [], needless 20, right 13
+  seconds: bare=0.74  first=1.73  next=0.87
+click-8.1.7: mode=snapshot lapse=PASS []
+  101 changes, 9 change the answer: missed 0 [], needless 92, right 9
+  seconds: bare=0.93  first=1.31  next=1.01
+itsdangerous-2.1.0: mode=snapshot lapse=PASS []
+  33 changes, 5 change the answer: missed 0 [], needless 28, right 5
+  seconds: bare=0.78  first=0.76  next=0.77
+click-8.1.7: mode=snapshot lapse=PASS []
+  101 changes, 9 change the answer: missed 0 [], needless 92, right 9
+  seconds: bare=0.89  first=1.01  next=0.91
+cobra-v1.8.0: mode=snapshot lapse=PASS []
+  24 changes, 5 change the answer: missed 0 [], needless 19, right 5
+  seconds: bare=0.09  first=0.13  next=0.12
+qs-6.13.0: mode=snapshot lapse=PASS []
+  12 changes, 1 change the answer: missed 0 [], needless 11, right 1
+  seconds: bare=0.20  first=1.06  next=1.10
+semver-1.0.22: mode=snapshot lapse=PASS []
+  8 changes, 0 change the answer: missed 0 [], needless 8, right 0
+  seconds: bare=0.25  first=0.43  next=0.41

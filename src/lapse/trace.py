@@ -1,5 +1,7 @@
 """Run a command under strace and turn the syscall log into dependency sets."""
 import codecs
+import contextlib
+import functools
 import os
 import re
 import shutil
@@ -32,9 +34,19 @@ class _Image:
 
     @property
     def stat_is_shallow(self):
-        # Python without a bytecode cache opens every source it uses, so a bare stat()
+        # Python opens every source it uses, or its bytecode in our own cache, so a bare stat()
         # only asks "is it there?". Any other program (make, tsc) may trust mtimes.
         return self.python and not self.bytecode_cache
+
+
+def source_of(path, pycache):
+    """The source a bytecode file of our own cache (PYTHONPYCACHEPREFIX) was compiled from."""
+    if not (pycache and path.startswith(pycache + os.sep)):
+        return None
+    match = re.match(r"(.+)\.(?:cpython-|pypy|graalpy)\d+t?\b[^/\\]*\.pyc$", path[len(pycache):])
+    if not match:
+        return None
+    return match[1] + ".py"  # on Windows Python leaves the drive out: see pytrace.read
 
 
 class TraceError(RuntimeError):
@@ -72,7 +84,7 @@ def _join_resumed(lines):
         yield pid, rest
 
 
-def parse(lines, start_cwd, strict=False):
+def parse(lines, start_cwd, strict=False, pycache=None):
     obs = Observation()
     cwd = {}
     images = {}
@@ -148,8 +160,14 @@ def parse(lines, start_cwd, strict=False):
                 if ok:
                     wrote(paths[0])
             elif "O_RDWR" in args or not any(flag in args for flag in _WRITE_FLAGS):
-                read(paths[0], ok)
                 image = images.setdefault(pid, _Image())
+                source = source_of(paths[0], pycache)
+                if source:  # reading our bytecode is reading its source
+                    if ok:
+                        read(source, True)
+                        image.python |= bool(_PY_BOOT.search(source))
+                    continue
+                read(paths[0], ok)
                 if ok and _PY_BOOT.search(paths[0]):
                     image.python = True
                 if ok and paths[0].endswith(".pyc"):
@@ -187,13 +205,42 @@ def resolve(program, cwd):
     return shutil.which(os.path.join(cwd, program) if os.path.dirname(program) else program)
 
 
+@functools.cache
+def _strace():
+    """A strace command that works here ([] if none), with in-kernel filtering when it can."""
+    if not sys.platform.startswith("linux") or not shutil.which("strace"):
+        return []
+    for command in (["strace", "-f", "--seccomp-bpf"], ["strace", "-f"]):  # the first is faster
+        probe = subprocess.run([*command, "-qq", "-o", os.devnull, "-e", "trace=%file", "true"],
+                               capture_output=True, stdin=subprocess.DEVNULL)
+        if probe.returncode == 0 and not probe.stderr:
+            return command
+    return []
+
+
 def available():
     """Can syscalls be observed here? (Linux with a working strace.)"""
-    if not sys.platform.startswith("linux") or not shutil.which("strace"):
-        return False
-    probe = subprocess.run(["strace", "-qq", "-o", os.devnull, "true"], capture_output=True,
-                           stdin=subprocess.DEVNULL)
-    return probe.returncode == 0
+    return bool(_strace())
+
+
+def cached_environment(pycache):
+    """Make Python keep its bytecode in `pycache`, where each read can be traced to a source."""
+    env = {**os.environ, "PYTHONPYCACHEPREFIX": pycache}
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+    return env
+
+
+def drop_doubtful(pycache, sources):
+    """Python trusts a source's size and date in seconds: forget bytecode made within a second or
+    so of an edit, or a same-size edit could run the old code."""
+    sources = {os.path.splitdrive(path)[1]: path for path in sources}
+    for base, _, names in os.walk(pycache):
+        for name in names:
+            path = os.path.join(base, name)
+            source = sources.get(source_of(path, pycache))
+            with contextlib.suppress(OSError):
+                if source and os.stat(path).st_mtime - os.stat(source).st_mtime < 2:
+                    os.remove(path)
 
 
 def execute(argv, timeout=None, **options):
@@ -215,7 +262,7 @@ def execute(argv, timeout=None, **options):
             raise
 
 
-def run(command, cwd, strict=False, stdout=None, stderr=None, timeout=None):
+def run(command, cwd, pycache, strict=False, stdout=None, stderr=None, timeout=None):
     """Execute `command` (argv list) under strace and return what it touched."""
     if not shutil.which("strace"):
         raise TraceError("strace not found (Linux only; e.g. apt install strace)")
@@ -224,15 +271,15 @@ def run(command, cwd, strict=False, stdout=None, stderr=None, timeout=None):
     with tempfile.TemporaryDirectory() as tmp:
         log = os.path.join(tmp, "trace")
         code = execute(
-            ["strace", "-f", "-qq", "-y", "-s", "4096", "-o", log,
+            [*(_strace() or ["strace", "-f"]), "-qq", "-y", "-s", "4096", "-o", log,
              "-e", "trace=%file,%process,getdents64,fchdir,connect", "--", *command],
             timeout, cwd=cwd, stdout=stdout, stderr=stderr,
-            env=None if strict else {**os.environ, "PYTHONDONTWRITEBYTECODE": "1",
-                                     "PYTHONPYCACHEPREFIX": os.path.join(tmp, "pyc")},
+            env=None if strict else cached_environment(pycache),
         )
         if not os.path.exists(log) or os.path.getsize(log) == 0:
             raise TraceError("strace could not trace (ptrace forbidden in this sandbox?)")
         with open(log, encoding="utf-8", errors="surrogateescape") as handle:
-            obs = parse(handle, cwd, strict)
+            obs = parse(handle, cwd, strict, pycache)
+    drop_doubtful(pycache, obs.reads)
     obs.exit_code = code
     return obs

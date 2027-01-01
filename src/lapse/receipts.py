@@ -8,8 +8,9 @@ import stat
 import subprocess
 import tempfile
 import time
+import zipfile
 
-from . import trace
+from . import pytrace, trace
 
 if os.name == "nt":
     import msvcrt
@@ -19,6 +20,8 @@ else:
 STORE = ".lapse"
 IGNORED_NAMES = {"__pycache__", ".pytest_cache", STORE}
 IGNORED_TREES = ("/proc/", "/sys/", "/dev/")
+# Usage counters of Go and Cargo, and the Go build cache: named after the content it was built from.
+IGNORED_PARTS = ("/.config/go/telemetry/", "/.cache/go-build/", "/.cargo/.global-cache", "/.cargo/.package-cache")
 ENV_DEFAULTS = ("PATH", "PYTHONPATH", "VIRTUAL_ENV", "NODE_PATH", "LANG", "LC_ALL", "TZ")
 
 
@@ -93,6 +96,8 @@ def _env_state(names):
 def _relevant(path, root):
     if (path + os.sep).startswith(IGNORED_TREES) or IGNORED_NAMES & set(path.split(os.sep)):
         return False
+    if any(part in path for part in IGNORED_PARTS):
+        return False
     tmp = os.path.realpath(tempfile.gettempdir()) + os.sep
     return not path.startswith(tmp) or path.startswith(root + os.sep) or root.startswith(path)
 
@@ -135,11 +140,12 @@ def forget(root, claim):
 
 
 def backend():
-    """"observe" (strace: precise) or "snapshot" (any OS: the whole project is an input)."""
+    """"observe" (strace: precise), "python" (any OS: what Python opened; falls back to
+    "snapshot" when it cannot tell) or "snapshot" (the whole project is an input)."""
     forced = os.environ.get("LAPSE_BACKEND")
-    if forced in ("observe", "snapshot"):
+    if forced in ("observe", "python", "snapshot"):
         return forced
-    return "observe" if trace.available() else "snapshot"
+    return "observe" if trace.available() else "python"
 
 
 def _observe(root, command, strict, ignore, **options):
@@ -148,7 +154,7 @@ def _observe(root, command, strict, ignore, **options):
         with open(stamp, "w"):
             pass
         started = os.stat(stamp).st_mtime_ns
-    obs = trace.run(command, root, strict, **options)
+    obs = trace.run(command, root, os.path.join(root, STORE, "pyc"), strict, **options)
     obs.reads |= _interpreters(obs.executed, root)
 
     unstable = ["used the network"] if obs.network else []
@@ -169,7 +175,7 @@ def _observe(root, command, strict, ignore, **options):
             continue
         excluded = sorted(os.path.basename(o) for o in obs.outputs if os.path.dirname(o) == path)
         listings[path] = {"excluded": excluded, "state": listing_state(path, excluded)}
-    return obs.exit_code, unstable, files, listings
+    return "observe", obs.exit_code, unstable, files, listings
 
 
 def _site_dirs(program):
@@ -201,35 +207,83 @@ def _scan(root, ignore, with_git):
     return files, listings
 
 
-def _snapshot(root, command, strict, ignore, stdout=None, stderr=None, timeout=None):
+def _runs_python(program):
+    """Is it Python, or a console script (pytest, pytest.exe) that does nothing but start it?"""
+    if re.fullmatch(r"(python|pypy)[\d.]*(\.exe)?", os.path.basename(program).lower()):
+        return True
+    if os.name == "nt":  # pip's launchers are small programs followed by a zip archive
+        return program.lower().endswith(".exe") and zipfile.is_zipfile(program)
+    return any("python" in os.path.basename(p) for p in _interpreters([program], ""))
+
+
+def _snapshot(root, command, strict, ignore, stdout=None, stderr=None, timeout=None, python=False):
     program = trace.resolve(command[0], root)
     if not program:
         raise trace.TraceError(f"command not found: {command[0]}")
     with_git = os.path.basename(program).lower().startswith("git")
+    pycache = os.path.join(root, STORE, "pyc")
+    python = python and not strict and _runs_python(program)
     before, _ = _scan(root, ignore, with_git)
-    code = trace.execute([program, *command[1:]], timeout, cwd=root, stdout=stdout, stderr=stderr)
+    with tempfile.TemporaryDirectory() as tmp:
+        code = trace.execute([program, *command[1:]], timeout, cwd=root, stdout=stdout, stderr=stderr,
+                             env=pytrace.environment(tmp, pycache) if python else None)
+        seen = pytrace.read(tmp, pycache) if python else "it is not a Python command"
     files, listings = _scan(root, ignore, with_git)
     # Without observing the run, a change made while it ran cannot be told apart from an output.
     moved = sorted(p for p in before.keys() | files.keys() if before.get(p) != files.get(p))
-    unstable = [f"changed during the run (run again, or --ignore it): {p}" for p in moved]
+    unstable = []
+    precise = not isinstance(seen, str)
+    if precise:
+        reads, writes, folders, network = seen
+        trace.drop_doubtful(pycache, reads)
+        reads = {p for p in map(_canonical, reads) if _relevant(p, root)}
+        writes = set(map(_canonical, writes))
+        unstable = ["used the network"] if network else []
+        moved = [p for p in moved if p in reads or p not in writes]
+        for path in files.keys() - reads:  # never opened: only its existence and type may matter
+            files[path] = type_state(path)
+        for path in reads - files.keys():
+            if not {*ignore} & set(path.split(os.sep)):
+                files[path] = file_state(path)
+        for path in writes - before.keys():
+            files.pop(path, None)  # an output, unless it was read, which `moved` reports
+            if os.path.dirname(path) in listings:
+                listings[os.path.dirname(path)]["excluded"].append(os.path.basename(path))
+        for base, entry in listings.items():
+            entry["state"] = listing_state(base, entry["excluded"])
+        for path in map(_canonical, folders):
+            if path not in listings and _relevant(path, root) and not path.startswith(root + os.sep):
+                listings[path] = {"excluded": [], "state": listing_state(path, [])}
+    unstable += [f"changed during the run (run again, or --ignore it): {p}" for p in moved]
     for path in [program, *_interpreters([program], root)]:
         files[path] = file_state(path)
     for path in _site_dirs(program):
         listings[path] = {"excluded": [], "state": listing_state(path, [])}
-    return code, unstable, files, listings
+    mode = "python" if precise else f"snapshot ({seen})" if python else "snapshot"
+    return mode, code, unstable, files, listings
+
+
+def _canonical(path):
+    """The name _scan gives a file: links resolved in its folder, not in its last part."""
+    return os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
 
 
 def record(root, command, claim, extra_env=(), strict=False, ignore=(), **options):
     root = os.path.realpath(root)
     os.makedirs(os.path.join(root, STORE), exist_ok=True)
     resolved = trace.resolve(command[0], root)
-    used = backend()
-    observe = _observe if used == "observe" else _snapshot
-    code, unstable, files, listings = observe(root, command, strict, ignore, **options)
+    wanted = backend()
+    if wanted == "observe":
+        found = _observe(root, command, strict, ignore, **options)
+    else:
+        found = _snapshot(root, command, strict, ignore, python=wanted == "python", **options)
+    used, code, unstable, files, listings = found
+    used, _, imprecise = used.partition(" ")
 
     receipt = {
         "command": list(command),
         "backend": used,
+        "imprecise": imprecise.strip("()"),
         "strict": strict,
         "ignore": list(ignore),
         "resolved": resolved,
@@ -245,6 +299,34 @@ def record(root, command, claim, extra_env=(), strict=False, ignore=(), **option
         receipts[claim] = receipt
         _save(root, receipts)
     return receipt
+
+
+def untold(root):
+    """Results that no longer hold and that the agent has not been told about yet."""
+    with _locked(root):
+        receipts, bad = load(root), {}
+        for claim, receipt in receipts.items():
+            state, why = status(receipt, root)
+            if state != "PASS" and not receipt.get("told"):
+                bad[claim] = (state, why)
+            receipt["told"] = state != "PASS"  # recording the claim again forgets it too
+        _save(root, receipts)
+    return bad
+
+
+def follow_up(problems):
+    """Stop hook answer. Not an error: the agent simply continues and settles the matter."""
+    if not problems:
+        return "{}"
+    text = ("lapse: before you finish, settle this without asking, unless the user said not to run "
+            "checks. If a check then fails, fix the cause and run it again. If you cannot, say what "
+            "is unverified.\n- " + "\n- ".join(problems))
+    return json.dumps({"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": text}})
+
+
+def describe(bad, receipts):
+    return [f"{state} {claim}: {'; '.join(why[:3]) or 'the command failed'}. Record it again with "
+            f"lapse: {' '.join(receipts[claim]['command'])}" for claim, (state, why) in bad.items()]
 
 
 def rerun_stale(root, **options):

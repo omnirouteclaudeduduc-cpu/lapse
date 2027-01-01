@@ -1,17 +1,21 @@
 # Feuille de route
 
-Par ordre de priorité.
+## Fait
 
-1. **Valider l'idée sur de vraies sessions d'agents** : à quelle fréquence un « tests OK » est-il
-   périmé, et le hook change-t-il le comportement ? Sans cette mesure, le reste attend.
-2. **Élargir le banc** à des dépôts réels et à des mutations que l'auteur n'a pas choisies
-   (historique git : rejouer des commits et comparer à la vérité terrain).
-3. **Réduire le surcoût** : filtrage `seccomp-bpf` (`strace --seccomp-bpf`), cache de hachage.
+- Mesurer à quelle fréquence un résultat est périmé ([mesure](docs/ANALYSE.md#6-le-problème-est-il-fréquent-)).
+- Suivre seul les modifications et les vérifications, sans bloquer Claude.
+- Mesurer l'effet avec et sans `lapse` sur de petites sessions (`bench/effect.py`).
+- Élargir le banc à des changements réels, entre deux versions publiées (`bench/replay.py`).
+- Réduire le surcoût (`strace --seccomp-bpf`, bytecode conservé).
+- Mode `python` pour Windows et macOS.
+
+## À faire, par ordre de priorité
+
+1. **Mesurer l'effet sur du vrai travail** : sessions longues, projets réels, et gêne ressentie. La
+   mesure actuelle porte sur un petit projet choisi par l'auteur.
+2. **Essayer les hooks sous Windows et l'extension dans Claude Desktop**, sur une vraie machine.
+3. **Node sous Windows et macOS** : même principe que le mode `python`, avec un module préchargé.
 4. **Dépendances plus fines** : au niveau de la fonction pour Python, afin qu'un commentaire
-   ne périme plus rien.
-5. **Autres langages** : vérifier Node, Go, Rust (leurs caches peuvent rendre le mode prudent
-   trop bruyant). Non testés à ce jour.
-6. **Étendre aux observations de l'agent** : périmer aussi « j'ai lu ce fichier » ou
+   ne périme plus rien. C'est la principale source de relances inutiles restante sous Linux.
+5. **Étendre aux observations de l'agent** : périmer aussi « j'ai lu ce fichier » ou
    « aucun appelant trouvé » (un `grep` passé par `lapse` l'est déjà).
-7. **Windows et macOS : observer au lieu de tout photographier** (ETW, `fs_usage`), et essayer
-   l'extension dans Claude Desktop sur une vraie machine.

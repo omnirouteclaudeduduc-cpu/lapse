@@ -17,4 +17,4 @@ whole-tree  missed regressions: 0   needless re-runs: 5
 declared    missed regressions: 6   needless re-runs: 1
 lapse       missed regressions: 0   needless re-runs: 2
 
-median seconds  bare=0.181  traced=0.932  check=0.032
+median seconds  bare=0.350  traced=0.670  check=0.044

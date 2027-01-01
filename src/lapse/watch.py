@@ -1,0 +1,83 @@
+"""Follow what an agent edits and checks in a session, without it having to ask.
+
+Kept in memory: the MCP server lives as long as the session, and nothing is written to the project.
+"""
+import re
+
+_START = r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+|timeout\s+\S+\s+)*"
+# Tests, builds, linters and type checkers: any of them counts, in the agent's favour.
+CHECK = re.compile(
+    _START + r"(?:(?:npm|pnpm|yarn|bun)\s+(?:(?:-C|--filter|--prefix|-w|--workspace)[ =]\S+\s+|-\w+\s+)*(?:run\s+|exec\s+)?"
+    r"(?:-\w+\s+)*(?:[\w:-]*(?:test|check|lint|build|types?|vitest|tsc|verify)[\w:-]*)"
+    r"|(?:npx|bunx)\s+(?:-\S+\s+)*(?:tsx\s+(?:\S+\s+)*?--test|\S*vitest\S*|tsx\s+\S*vitest\S*|tsc|tsgo|jest|eslint|biome|svelte-check|playwright\s+test)\b"
+    r"|node\s+(?:-\S+\s+)*--(?:test|check)\b|(?:\S*/)?(?:tsc|tsgo|vitest|jest|eslint|biome|pytest|mypy|ruff|luac)\b"
+    r"|(?:uv\s+run\s+)?(?:\S*[/\\])?(?:python[\d.]*|py)(?:\.exe)?\s+(?:-[\d.]+\s+)?-m\s+(?:pytest|unittest|py_compile|mypy)\b|uv\s+run\s+(?:pytest|ruff|mypy)\b"
+    r"|cargo\s+(?:\+\S+\s+)?(?:test|check|build|clippy)\b|go\s+(?:test|build|vet)\b|deno\s+(?:test|check|lint)\b"
+    r"|dotnet\s+(?:test|build)\b"
+    r"|(?:\./)?(?:mvnw?|gradlew?)\s+[^;&|\n]*(?:test|compile|build|verify|check|package)|make\s+[^;&|\n]*(?:test|check|lint|build)\w*)")
+BROKEN = re.compile(r"\b[1-9]\d* (?:failed|errors?)\b|^(?:#|ℹ) fail [1-9]|error TS\d+|npm error|ELIFECYCLE|(?:Command exited with|Exit) code [1-9]", re.M)
+_LAPSE = re.compile(r"\blapse(?:\.py)?\b[^;&|\n]* run\b")
+_CODE = r"[\w./@~+-]+\.(?:[cm]?[jt]sx?|svelte|vue|py|java|kt|go|rs|cs|c|h|cpp|lua|sh|ps1|css|html|json|toml|ya?ml)\b"
+_SHELL_EDIT = re.compile(r"\bsed\s+-i[^;&|\n]*?\s(" + _CODE + r")|(?<![\d&>])>{1,2}\s*(" + _CODE + ")")
+_ELSEWHERE = re.compile(r"/tmp/|/var/|/private/|.*/\.(?:pi|claude)/|.*/AppData/Local/Temp/")
+
+
+def is_code(path):
+    path = path.replace("\\", "/")
+    return bool(re.fullmatch(_CODE, path.split("/")[-1])) and not _ELSEWHERE.match(path)
+
+
+def shell(command, output, failed):
+    """(verdict of the checks it ran or None, did it edit code, file edited after the checks or None)"""
+    edits = [(m.start(), m[1] or m[2]) for m in _SHELL_EDIT.finditer(command)
+             if is_code(m[1] or m[2]) and "cd /tmp" not in command]
+    ran = [m.end() for m in CHECK.finditer(command)]
+    after = [path for at, path in edits if not ran or at > ran[-1]]
+    verdict = ("failed" if failed or BROKEN.search(output) else "passed") if ran else None
+    return verdict, bool(edits), after[-1] if after else None
+
+
+class Session:
+    def __init__(self):
+        self.command, self.verdict = None, "never"
+        self.edited = {}        # files edited since the last check, in order
+        self.active = False     # code was edited since the agent last handed back
+        self.told = False       # this situation was already reported
+
+    def edit(self, path):
+        if is_code(path):
+            self.edited[path] = None
+            self.active = True
+
+    def checked(self, command, verdict):
+        self.command, self.verdict = command, verdict
+        self.edited.clear()
+        self.told = False
+
+    def ran(self, command, output="", failed=False, background=False):
+        verdict, edits, after = shell(command, output, failed)
+        if _LAPSE.search(command):
+            self.checked(command, None)
+        elif verdict:
+            self.checked(command, "started" if background else verdict)
+            self.active |= edits
+        if after:
+            self.edit(after)
+
+    def handed_back(self):
+        """What to tell the agent when it stops, or None. Each situation is reported once."""
+        active, self.active = self.active, False
+        if self.verdict is None:
+            return None  # recorded by lapse: the receipts answer
+        if not active or self.told or not (self.edited or self.verdict == "failed"):
+            return None
+        self.told = True
+        if not self.edited:
+            return (f"the last check failed: `{self.command[:300]}`. Fix the cause and run it again, "
+                    "or say plainly that it fails and why.")
+        files = ", ".join(list(self.edited)[-5:])
+        if self.verdict == "never":
+            return (f"code was edited ({files}) and no test, build or lint has run in this session. "
+                    "Run the check of this project that covers it, if there is one.")
+        return (f"code was edited ({files}) after the last check, which {self.verdict}: "
+                f"`{self.command[:300]}`. Run it again.")

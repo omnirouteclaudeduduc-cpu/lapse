@@ -59,24 +59,63 @@ def test_server_refuses_folders_outside_the_allowed_one(tmp_path):
     assert replies[1]["result"]["isError"]
 
 
-def test_stop_hook_blocks_only_on_stale_results(tmp_path):
-    (tmp_path / "sub").mkdir()
+SCRIPT = os.path.join(ROOT, "scripts", "lapse.py")
+
+
+def session(project, *events):
+    """What the Stop hook tells the agent at each "Stop" of one session ("" when silent)."""
+    calls = [tool(i, "lapse_run" if e.get("claim") else "lapse_hook", project=str(project), **e)
+             for i, e in enumerate(events)]
+    replies = talk(SCRIPT, calls)
+    assert not any(r["result"]["isError"] for r in replies.values())
+    answers = [json.loads(replies[i]["result"]["content"][0]["text"])
+               for i, e in enumerate(events) if e.get("event") == "Stop"]
+    assert not any("decision" in a for a in answers), "the hook must never block"
+    return [a.get("hookSpecificOutput", {}).get("additionalContext", "") for a in answers]
+
+
+def edit(path):
+    return {"event": "PostToolUse", "path": path}
+
+
+def sh(command, output="", event="PostToolUse", **more):
+    return {"event": event, "command": command, "output": output, **more}
+
+
+STOP = {"event": "Stop"}
+
+
+def test_hook_follows_edits_and_checks_by_itself(tmp_path):
+    told = session(tmp_path, STOP, edit("src/a.py"), STOP, STOP, edit("src/b.py"), STOP,
+                   sh("pytest -q", "3 passed"), STOP, edit("README.md"), STOP,
+                   edit("C:\\p\\a.ts"), STOP, edit("src/a.py"), STOP)
+    assert [bool(t) for t in told] == [False, True, False, False, False, False, True, False]
+    assert "no test" in told[1] and "pytest -q" in told[6]
+    assert not (tmp_path / ".lapse").exists()
+
+
+def test_hook_wants_a_failed_check_settled_once(tmp_path):
+    fail = sh("npm test", event="PostToolUseFailure")
+    told = session(tmp_path, edit("a.js"), fail, STOP, {**STOP, "stop_hook_active": "true"}, STOP,
+                   sh("npm test | tail", "2 failed"), STOP, edit("a.js"), sh("npm test | tail", "2 failed"), STOP)
+    assert [bool(t) for t in told] == [True, False, False, False, True]
+
+
+def test_hook_waits_for_a_background_check(tmp_path):
+    told = session(tmp_path, edit("a.js"), sh("npm test", background="true"), STOP, edit("a.js"), STOP)
+    assert [bool(t) for t in told] == [False, True]
+
+
+def test_hook_trusts_what_lapse_recorded(tmp_path):
     (tmp_path / "a.txt").write_text("a")
-    script = os.path.join(ROOT, "scripts", "lapse.py")
-
-    def hook(active="false"):
-        reply = talk(script, [tool(1, "lapse_hook", project=str(tmp_path / "sub"),
-                                   stop_hook_active=active)])[1]["result"]
-        assert not reply["isError"]
-        return json.loads(reply["content"][0]["text"])
-
-    assert hook() == {} and not (tmp_path / ".lapse").exists()
-    talk(script, [tool(1, "lapse_run", project=str(tmp_path), claim="ok",
-                       command=[sys.executable, "-c", "open('a.txt').read()"])])
-    assert hook() == {}
+    run = {"claim": "ok", "command": [sys.executable, "-c", "open('a.txt').read()"]}
+    assert session(tmp_path, edit("other.py"), run, STOP) == [""]
     (tmp_path / "a.txt").write_text("b")
-    assert hook()["decision"] == "block"
-    assert hook("true") == {}
+    (tmp_path / "sub").mkdir()
+    told = session(tmp_path / "sub", STOP, STOP)
+    assert "STALE ok" in told[0] and told[1] == ""
+    assert session(tmp_path, STOP) == [""], "told once, whatever the session"
+    assert session(tmp_path, run, STOP) == [""]
 
 
 def test_versions_agree():

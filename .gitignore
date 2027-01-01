@@ -4,3 +4,5 @@ __pycache__/
 .lapse/
 build/
 dist/
+# Local secrets written by `elevenlabs onboard`
+/.env

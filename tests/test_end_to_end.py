@@ -96,9 +96,10 @@ def test_cli_check_hook_rerun_and_forget(project, capsys, monkeypatch):
     capsys.readouterr()
     assert main([*base, "check"]) == 1
     assert project not in capsys.readouterr().out  # paths are shown relative to the project
-    for payload, expected in (("{}", 2), ('{"stop_hook_active": true}', 0)):
+    for payload, told in (('{"stop_hook_active": true}', False), ("{}", True), ("{}", False)):
         monkeypatch.setattr("sys.stdin", io.StringIO(payload))
-        assert main([*base, "check", "--hook"]) == expected
+        assert main([*base, "check", "--hook"]) == 0  # it never blocks
+        assert ("STALE c" in capsys.readouterr().out) == told
     capsys.readouterr()
     assert main([*base, "check", "--rerun", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["c"]["status"] == "PASS"
@@ -110,3 +111,20 @@ def test_cli_check_hook_rerun_and_forget(project, capsys, monkeypatch):
 def test_unknown_command_is_a_clear_error(project, capsys):
     assert main(["--root", project, "run", "--", "no-such-tool-xyz"]) == 2
     assert "command not found" in capsys.readouterr().err
+
+
+def test_results_stay_exact_once_bytecode_is_cached(project):
+    for text, expected in (("* 2", "PASS"), ("* 2", "PASS"), ("* 3", "FAIL"), ("+ x", "PASS")):
+        # Same size, same second: Python alone could run the old bytecode.
+        with open(os.path.join(project, "helper.py"), "w") as handle:
+            handle.write(f"def double(x): return x {text}\n")
+        receipt = receipts.record(project, [sys.executable, "app.py"], "c")
+        assert receipts.status(receipt, project)[0] == expected
+    put(project, "helper.py", "# x\n")
+    assert receipts.status(receipt, project)[0] == "STALE"
+
+
+def test_bytecode_maps_back_to_its_source():
+    for name in ("m.cpython-313.pyc", "m.cpython-313-pytest-8.3.4.pyc", "m.cpython-314t.opt-1.pyc"):
+        assert trace.source_of("/c/p/" + name, "/c") == "/p/m.py"
+    assert trace.source_of("/other/m.cpython-313.pyc", "/c") is None
