@@ -36,9 +36,6 @@ BROKEN = re.compile(
     r"|^(?:#|ℹ) fail [1-9]|^ *[1-9]\d* fail$|^ *--- FAIL: |^FAIL(?:\t|$)|^FAILED\b|^(?:FAILURES|ERRORS)!$|^not ok \d"
     r"|test result: FAILED|BUILD FAIL(?:ED|URE)|\bFailed!|\b(?:Failures|Errors|Failed): +[1-9]|: FAIL code \d|Some tests failed"
     r"|^make(?:\[\d+\])?: \*\*\* |error TS\d+|npm error|ELIFECYCLE|(?:Command exited with|Exit) code [1-9]", re.M)
-# Says that it fails now; "I fixed the failing test" or "no longer fails" does not count.
-_ADMITS = re.compile(r"(?i)(?<!longer )\bfails\b|\b(?:still|now|is|are) fail|\b[1-9]\d* failed\b"
-                     r"|\béchoue(?:nt)?\b(?! plus)|\ben échec\b")
 # A command that may rewrite sources without naming them.
 _WRITER = re.compile(r"\b(?:python[\d.]*|py|node|perl|ruby|php|patch|git\s+(?:apply|am|stash)|tee|mv|cp|sed|awk"
                      r"|Set-Content|Add-Content|Out-File|WriteAllText|Move-Item|Copy-Item)\b", re.I)
@@ -214,15 +211,13 @@ class Session:
                 self.edit(path, project=project)
         self.seen = time.time()
 
-    def handed_back(self, message=""):
+    def handed_back(self):
         """What to tell the agent when it stops, or None. Each situation is reported once."""
         active, self.active = self.active, False
         if self.verdict is None:
             return None  # recorded by lapse: the receipts answer
         if not active or self.told or not (self.edited or self.verdict == "failed"):
             return None
-        if not self.edited and _ADMITS.search(message):
-            return None  # the agent already says so, and may be waiting for a decision
         self.told = True
         if not self.edited:
             return (f"the last check failed: `{self.command[:300]}`. Fix the cause and run it again, "

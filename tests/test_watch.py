@@ -94,19 +94,6 @@ def test_the_command_is_given_at_the_first_edit_only(tmp_path):
     assert [bool(h) for h in hints] == [False, True, False] and "-m pytest -q" in hints[1]
 
 
-def test_an_agent_that_reports_the_failure_is_left_alone():
-    for message, speaks in (("All done.", True), ("I fixed the failing test and the error.", True),
-                            ("The test no longer fails.", True), ("Le test n'échoue plus.", True), ("The test still fails: restore it?", False),
-                            ("Le test échoue encore.", False)):
-        session = Session()
-        session.edit("/p/a.py")
-        session.ran("pytest", failed=True)
-        assert bool(session.handed_back(message)) == speaks
-        if not speaks:  # the next request is watched as usual
-            session.edit("/p/a.py")
-            assert "Run it again" in session.handed_back("Restored.")
-
-
 def test_files_rewritten_by_a_script_are_found_with_git(tmp_path):
     def git(*args):
         subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@example.com", *args], cwd=tmp_path, check=True)

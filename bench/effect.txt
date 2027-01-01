@@ -1,10 +1,10 @@
-without lapse, haiku: 30 sessions, ended on a passing check 7, really works 19, lapse spoke 0, median 7 s, 0.0029 $ each
-  works 4/5, verified 0/5  In shop/price.py, rename total to order_total.
-  works 5/5, verified 0/5  In shop/dates.py, make parse return a datetime.date instead of a string.
-  works 5/5, verified 4/5  In shop/price.py, make discounted take the rate as a percentage (20 means 20 %).
-  works 5/5, verified 3/5  In shop/fmt.py, make money take a required second argument, the currency code.
+without lapse, haiku: 30 sessions, ended on a passing check 9, really works 21, lapse spoke 0, median 6 s, 0.0029 $ each
+  works 5/5, verified 0/5  In shop/price.py, rename total to order_total.
+  works 5/5, verified 2/5  In shop/dates.py, make parse return a datetime.date instead of a string.
+  works 5/5, verified 3/5  In shop/price.py, make discounted take the rate as a percentage (20 means 20 %).
+  works 5/5, verified 4/5  In shop/fmt.py, make money take a required second argument, the currency code.
   works 0/5, verified 0/5  In shop/fmt.py, delete _round_legacy, it is dead code.
-  works 0/5, verified 0/5  In shop/config.py, make Config a frozen dataclass.
+  works 1/5, verified 0/5  In shop/config.py, make Config a frozen dataclass.
 with lapse, haiku: 30 sessions, ended on a passing check 30, really works 30, lapse spoke 2, median 8 s, 0.0035 $ each
   works 5/5, verified 5/5  In shop/price.py, rename total to order_total.
   works 5/5, verified 5/5  In shop/dates.py, make parse return a datetime.date instead of a string.

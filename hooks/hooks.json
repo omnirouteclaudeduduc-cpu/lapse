@@ -63,8 +63,7 @@
       "input": {
        "project": "${cwd}",
        "event": "Stop",
-       "stop_hook_active": "${stop_hook_active}",
-       "message": "${last_assistant_message}"
+       "stop_hook_active": "${stop_hook_active}"
       }
      }
     ]

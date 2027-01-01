@@ -15,6 +15,8 @@
 - Résumer les erreurs de test pour Claude : pas plus rapide, et plus cher avec Haiku.
 - Ne relancer que les tests touchés (`pytest-testmon`) : rapide, mais il manque les changements de
   fichiers de données.
+- Se taire quand Claude dit lui-même que le test échoue : Haiku s'arrête alors sans corriger (4 sessions
+  sur 30, contre aucune).
 - Répéter la commande de test à chaque demande : aucun gain mesuré.
 
 ## À faire, par ordre de priorité

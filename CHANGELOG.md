@@ -4,8 +4,7 @@
 
 - Le plugin donne à Claude la commande de test du projet dès la première modification : moins
   d'allers-retours, donc moins de temps et de coût.
-- Il se tait si le projet n'a pas de test, si seuls des commentaires Python ont changé, ou si Claude
-  signale déjà l'échec.
+- Il se tait si le projet n'a pas de test ou si seuls des commentaires Python ont changé.
 - Dans un dépôt Git, il voit aussi les sources réécrites par un script lancé dans le terminal.
 - Il reconnaît bien plus de commandes de test : Django, `tox`, `nox`, `poetry run`, Gradle et Maven sous
   Windows, `docker compose run`, `python run_tests.py`, PHP, Ruby, CMake…

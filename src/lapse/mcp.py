@@ -31,7 +31,7 @@ TOOLS = [
     {"name": "lapse_hook", "description": "Used by the plugin's hooks. Prefer lapse_check.",
      "inputSchema": {"type": "object", "required": ["project"], "properties": {
          name: {"type": "string"} for name in (
-             "project", "event", "path", "before", "command", "output", "background", "message", "stop_hook_active")}}},
+             "project", "event", "path", "before", "command", "output", "background", "stop_hook_active")}}},
     {"name": "lapse_forget", "description": "Drop a recorded claim.",
      "inputSchema": {"type": "object", "required": ["project", "claim"], "properties": {
          "project": _PROJECT, "claim": {"type": "string"}}}},
@@ -71,7 +71,7 @@ def _hook(args):
     if str(args.get("stop_hook_active", "")).lower() == "true":
         return "{}"  # already continued once: never trap the agent in a loop
     root = _project(args["project"])
-    told = SESSION.handed_back(args.get("message", ""))
+    told = SESSION.handed_back()
     problems = [told] if told else []
     while not os.path.exists(os.path.join(root, receipts.STORE, "receipts.json")):
         if os.path.dirname(root) == root:  # Claude may have cd'ed into a subfolder

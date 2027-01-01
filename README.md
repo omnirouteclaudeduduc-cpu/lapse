@@ -77,8 +77,8 @@ linters que Claude lance normalement.
 
 1. À la première modification, il donne à Claude la commande de test du projet (Python, Node, Go,
    Rust, Java, .NET ou `make test`), à lancer avant de répondre.
-2. Quand Claude termine, s'il reste du code non revérifié ou une vérification en échec dont il ne
-   parle pas, `lapse` lui demande de régler ce point. Ce n'est ni un blocage ni une erreur : Claude
+2. Quand Claude termine, s'il reste du code non revérifié ou une vérification en échec,
+   `lapse` lui demande de régler ce point. Ce n'est ni un blocage ni une erreur : Claude
    poursuit simplement son tour, et une même situation n'est signalée qu'une fois.
 
 Il ne dit rien si aucun code n'a changé, si seuls des commentaires Python ont changé, ou si le projet
@@ -205,7 +205,7 @@ trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
 
 | Modèle | | Le code marche vraiment | Terminé sur une vérification réussie | Durée médiane | Coût moyen |
 |---|---|---|---|---|---|
-| Haiku, 30 sessions de chaque | sans `lapse` | 19 / 30 | 7 / 30 | 7 s | 0,0029 $ |
+| Haiku, 30 sessions de chaque | sans `lapse` | 21 / 30 | 9 / 30 | 6 s | 0,0029 $ |
 | | avec | **30 / 30** | 30 / 30 | 8 s | 0,0035 $ |
 | Sonnet, 18 sessions de chaque | sans `lapse` | 15 / 18 | 7 / 18 | 9 s | 0,047 $ |
 | | avec | **17 / 18** | 17 / 18 | 9 s | 0,053 $ |
