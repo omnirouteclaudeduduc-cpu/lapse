@@ -8,14 +8,21 @@
 - Élargir le banc à des changements réels, entre deux versions publiées (`bench/replay.py`).
 - Réduire le surcoût (`strace --seccomp-bpf`, bytecode conservé).
 - Mode `python` pour Windows et macOS.
+- Ignorer les commentaires Python.
+
+## Essayé et abandonné
+
+- Résumer les erreurs de test pour Claude : pas plus rapide, et plus cher avec Haiku.
+- Ne relancer que les tests touchés (`pytest-testmon`) : rapide, mais il manque les changements de
+  fichiers de données.
+- Répéter la commande de test à chaque demande : aucun gain mesuré.
 
 ## À faire, par ordre de priorité
 
 1. **Mesurer l'effet sur du vrai travail** : sessions longues, projets réels, et gêne ressentie. La
    mesure actuelle porte sur un petit projet choisi par l'auteur.
 2. **Essayer les hooks sous Windows et l'extension dans Claude Desktop**, sur une vraie machine.
-3. **Node sous Windows et macOS** : même principe que le mode `python`, avec un module préchargé.
-4. **Dépendances plus fines** : au niveau de la fonction pour Python, afin qu'un commentaire
-   ne périme plus rien. C'est la principale source de relances inutiles restante sous Linux.
-5. **Étendre aux observations de l'agent** : périmer aussi « j'ai lu ce fichier » ou
+3. **Node sous Windows et macOS**, seulement si le besoin apparaît : la plupart des outils Node lancent
+   un programme natif (esbuild, swc), que ce principe ne peut pas suivre.
+4. **Étendre aux observations de l'agent** : périmer aussi « j'ai lu ce fichier » ou
    « aucun appelant trouvé » (un `grep` passé par `lapse` l'est déjà).

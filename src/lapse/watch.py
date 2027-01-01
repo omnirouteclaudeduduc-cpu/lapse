@@ -21,6 +21,9 @@ CHECK = re.compile(
     r"|dotnet\s+(?:test|build)\b"
     r"|(?:\./)?(?:mvnw?|gradlew?)\s+[^;&|\n]*(?:test|compile|build|verify|check|package)|make\s+[^;&|\n]*(?:test|check|lint|build)\w*)")
 BROKEN = re.compile(r"\b[1-9]\d* (?:failed|errors?)\b|^(?:#|ℹ) fail [1-9]|error TS\d+|npm error|ELIFECYCLE|(?:Command exited with|Exit) code [1-9]", re.M)
+# Says that it fails now; "I fixed the failing test" or "no longer fails" does not count.
+_ADMITS = re.compile(r"(?i)(?<!longer )\bfails\b|\b(?:still|now|is|are) fail|\b[1-9]\d* failed\b"
+                     r"|\béchoue(?:nt)?\b(?! plus)|\ben échec\b")
 _LAPSE = re.compile(r"\blapse(?:\.py)?\b[^;&|\n]* run\b")
 _CODE = r"[\w./@~+-]+\.(?:[cm]?[jt]sx?|svelte|vue|py|java|kt|go|rs|cs|c|h|cpp|lua|sh|ps1|css|html|json|toml|ya?ml)\b"
 _SHELL_EDIT = re.compile(r"\bsed\s+-i[^;&|\n]*?\s(" + _CODE + r")|(?<![\d&>])>{1,2}\s*(" + _CODE + ")")
@@ -169,7 +172,7 @@ class Session:
         if after:
             self.edit(after, project=project)
 
-    def handed_back(self):
+    def handed_back(self, message=""):
         """What to tell the agent when it stops, or None. Each situation is reported once."""
         active, self.active = self.active, False
         if self.verdict is None:
@@ -177,6 +180,8 @@ class Session:
         if not active or self.told or not (self.edited or self.verdict == "failed"):
             return None
         self.told = True
+        if not self.edited and _ADMITS.search(message):
+            return None  # the agent already says so, and may be waiting for a decision
         if not self.edited:
             return (f"the last check failed: `{self.command[:300]}`. Fix the cause and run it again, "
                     "or say plainly that it fails and why.")

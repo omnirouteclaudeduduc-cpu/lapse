@@ -89,3 +89,13 @@ def test_the_command_is_given_at_the_first_edit_only(tmp_path):
         session.edit(name, project=str(tmp_path))
         hints.append(session.hint())
     assert [bool(h) for h in hints] == [False, True, False] and "-m pytest -q" in hints[1]
+
+
+def test_an_agent_that_reports_the_failure_is_left_alone():
+    for message, speaks in (("All done.", True), ("I fixed the failing test and the error.", True),
+                            ("The test no longer fails.", True), ("Le test n'échoue plus.", True), ("The test still fails: restore it?", False),
+                            ("Le test échoue encore.", False)):
+        session = Session()
+        session.edit("/p/a.py")
+        session.ran("pytest", failed=True)
+        assert bool(session.handed_back(message)) == speaks

@@ -73,11 +73,17 @@ Demandez ensuite : « Lance les tests de ce projet avec lapse », puis, plus tar
 ### Le suivi automatique (plugin Claude Code)
 
 Il n'y a rien à demander : le plugin repère les modifications de code et les tests, builds ou
-linters que Claude lance normalement. Quand Claude termine, s'il reste du code non revérifié ou une
-vérification en échec, `lapse` lui demande de la relancer et de corriger. Ce n'est ni un blocage ni
-une erreur : Claude poursuit simplement son tour. Une même situation n'est signalée qu'une fois, et
-rien n'est dit quand aucun code n'a changé. C'est Claude qui lance les commandes, avec vos
-autorisations habituelles ; `lapse` n'exécute rien de lui-même.
+linters que Claude lance normalement.
+
+1. À la première modification, il donne à Claude la commande de test du projet (Python, Node, Go,
+   Rust, Java, .NET ou `make test`), à lancer avant de répondre.
+2. Quand Claude termine, s'il reste du code non revérifié ou une vérification en échec dont il ne
+   parle pas, `lapse` lui demande de régler ce point. Ce n'est ni un blocage ni une erreur : Claude
+   poursuit simplement son tour, et une même situation n'est signalée qu'une fois.
+
+Il ne dit rien si aucun code n'a changé, si seuls des commentaires Python ont changé, ou si le projet
+n'a pas de test. C'est Claude qui lance les commandes, avec vos autorisations habituelles ; `lapse`
+n'exécute rien de lui-même.
 
 Limites : les modifications sont repérées par les outils d'édition de Claude, `sed -i` et les
 redirections `>` ; un script qui réécrit des fichiers passe inaperçu. Ce suivi reste en mémoire :
@@ -93,7 +99,12 @@ il repart de zéro quand la session est reprise.
 
 Le mode `python` n'a besoin d'aucun droit particulier : il utilise les événements d'audit de Python.
 Il revient à `snapshot`, en donnant la raison, si la commande lance un programme qui n'est pas Python
-ou charge un module compilé (`numpy`, par exemple), car ceux-ci pourraient lire des fichiers sans le dire.
+ou charge un module compilé qu'il ne connaît pas, car ceux-ci pourraient lire des fichiers sans le
+dire. `numpy`, `pandas`, `psutil` et une trentaine d'autres sont reconnus ; `lxml` et `scipy` ne le sont pas.
+
+Dans les modes `observe` et `python`, modifier un commentaire ou la mise en page d'un module Python
+du projet ne périme rien, sauf si son texte a été lu (par un linter, par exemple). Un test qui dépend de ses
+propres numéros de ligne demande `--strict`.
 
 Le mode `snapshot` est plus prudent et moins fin : modifier le README périme tout. Il suit les
 fichiers et dossiers du projet, le programme lancé et, pour une commande `python`, la liste des
@@ -169,7 +180,7 @@ que les variables d'environnement diffèrent : enregistrez et vérifiez par la m
 |---|---|---|
 | Tout le dépôt | 0 | 5 |
 | Liste déclarée à la main | 6 | 1 |
-| **lapse** | **0** | **2** |
+| **lapse** | **0** | **1** |
 
 À lire avec prudence : le projet, les changements et la liste « déclarée » ont été choisis par
 l'auteur de `lapse`. Cela illustre des classes d'erreurs, ce n'est pas une étude.
@@ -178,30 +189,28 @@ l'auteur de `lapse`. Cela illustre des classes d'erreurs, ce n'est pas une étud
 publiées est appliqué seul, puis les tests sont réellement relancés (`bench/replay.py`, résultats
 dans `bench/replay.txt`).
 
-| Projet | Changements | dont résultat différent | Manqués | Relances inutiles | Inutiles en `snapshot` |
-|---|---|---|---|---|---|
-| itsdangerous (Python) | 33 | 5 | **0** | 14 (mode `python` : 20) | 28 |
-| click (Python) | 101 | 9 | **0** | 69 | 92 |
-| cobra (Go) | 24 | 5 | **0** | 13 | 19 |
-| qs (Node) | 12 | 1 | **0** | 4 | 11 |
-| semver (Rust) | 8 | 0 | **0** | 7 | 8 |
+| Projets | Changements | dont résultat différent | Manqués | Relances inutiles : `snapshot` | `python` | `observe` |
+|---|---|---|---|---|---|---|
+| 11 projets Python (click, flask, jinja2, werkzeug…) | 325 | 50 | **0** | 275 | 189 | 152 |
+| cobra (Go) | 24 | 5 | **0** | 19 | | 13 |
+| qs (Node) | 12 | 1 | **0** | 11 | | 4 |
+| semver (Rust) | 8 | 0 | **0** | 8 | | 7 |
 
-Aucun projet n'utilise de base de données ni de service, et 20 changements seulement font
-échouer ou varier les tests : c'est un bon signe, pas une garantie.
+Aucun de ces projets n'utilise de base de données ni de service : c'est un bon signe, pas une garantie.
 
 **Effet sur Claude** (`bench/effect.py`) : six demandes sur un petit projet, dont la conséquence se
 trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
 
 | Modèle | | Le code marche vraiment | Terminé sur une vérification réussie | Durée médiane | Coût moyen |
 |---|---|---|---|---|---|
-| Haiku, 30 sessions de chaque | sans `lapse` | 20 / 30 | 6 / 30 | 6 s | 0,0029 $ |
-| | avec | **30 / 30** | 29 / 30 | 9 s | 0,0042 $ |
-| Sonnet, 18 sessions de chaque | sans `lapse` | 15 / 18 | 6 / 18 | 10 s | 0,046 $ |
-| | avec | **18 / 18** | 18 / 18 | 13 s | 0,059 $ |
+| Haiku, 30 sessions de chaque | sans `lapse` | 19 / 30 | 7 / 30 | 7 s | 0,0029 $ |
+| | avec | **30 / 30** | 30 / 30 | 8 s | 0,0035 $ |
+| Sonnet, 18 sessions de chaque | sans `lapse` | 15 / 18 | 7 / 18 | 9 s | 0,047 $ |
+| | avec | **17 / 18** | 17 / 18 | 9 s | 0,053 $ |
 
 À lire avec prudence : les demandes ont été choisies par l'auteur pour avoir une conséquence cachée
 qu'un test existant révèle. C'est le cas favorable à `lapse` ; sans test qui couvre le changement, il
-n'apporte que du temps et du coût en plus. Le détail par demande est dans `bench/effect.txt`.
+n'apporte rien. Le détail par demande est dans `bench/effect.txt`.
 
 Coût observé (secondes, sous Linux) :
 
