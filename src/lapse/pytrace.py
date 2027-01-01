@@ -1,0 +1,151 @@
+"""Record what Python processes open, on any system and without privileges.
+
+`environment()` copies this file as `sitecustomize.py` into a folder put on PYTHONPATH, so every Python
+process of the command installs an audit hook at start. Each line of the log is a kind and a path:
+  S process started   R read   W written   L folder listed   N network
+  P Python child expected   X something this cannot follow
+Python does not announce stat(): the caller must keep the existence of every project file.
+"""
+import os
+import sys
+
+if __name__ != "sitecustomize":
+    import shutil
+
+    from . import trace
+
+
+def _install(log_path):
+    here = os.path.dirname(os.path.abspath(__file__))
+    log = os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    seen = set()
+    prefixes = tuple(os.path.normcase(os.path.realpath(p)) for p in (sys.base_prefix, sys.base_exec_prefix))
+
+    def note(kind, path=""):
+        if isinstance(path, int):
+            return
+        path = os.fsdecode(path)
+        if kind in "RWL":
+            path = os.path.abspath(path)
+        if (kind, path) not in seen:
+            seen.add((kind, path))
+            line = f"{kind} {path}".replace("\n", "\0") + "\n"
+            os.write(log, line.encode("utf-8", "surrogateescape"))
+
+    def native(filename):
+        """Compiled code from outside Python itself may open files without telling."""
+        path = os.path.normcase(os.path.realpath(filename))
+        return not path.startswith(prefixes) or "site-packages" in path or "dist-packages" in path
+
+    def spawned(program, argv, count):
+        name = os.path.basename(os.fsdecode(program or "")).lower()
+        flags = []
+        for arg in argv[1:]:
+            arg = os.fsdecode(arg)
+            if not arg.startswith("-") or arg in ("-c", "-m", "-"):
+                break
+            flags.append(arg)
+        python = name.startswith(("python", "pypy")) and not name.endswith((".bat", ".cmd"))
+        # -I, -E and -S would keep this very hook out of the child.
+        if not python or any(f[1:2] != "-" and set("IES") & set(f) for f in flags):
+            note("X", name or "program")
+        elif count:
+            os.write(log, b"P \n")
+
+    def hook(event, args):
+        try:
+            if event == "open":
+                path, mode, flags = args
+                if path is None or isinstance(path, int):
+                    return
+                if mode is None:
+                    flags = flags or 0
+                    writes, keeps = bool(flags & (os.O_WRONLY | os.O_RDWR)), not flags & os.O_TRUNC
+                else:
+                    writes, keeps = bool(set(mode) & set("wax+")), not set(mode) & set("wx")
+                if keeps:
+                    note("R", path)
+                if writes:
+                    note("W", path)
+            elif event in ("os.listdir", "os.scandir"):
+                note("L", "." if args[0] is None else args[0])
+            elif event == "os.rename":
+                note("R", args[0])
+                note("W", args[1])
+            elif event in ("os.link", "shutil.copyfile"):
+                note("R", args[0])
+            elif event == "sqlite3.connect":
+                note("R", args[0])
+            elif event == "import" and args[1]:
+                if native(args[1]):
+                    note("X", args[1])
+                note("R", args[1])
+            elif event == "import" and args[0] in ("_interpreters", "_xxsubinterpreters"):
+                note("X", args[0])
+            elif event == "ctypes.dlopen" and args[0] and os.path.dirname(os.fsdecode(args[0])):
+                note("X", args[0])
+            elif event in ("subprocess.Popen", "_winapi.CreateProcess"):
+                argv = args[1]
+                if isinstance(argv, (str, bytes)):  # Windows passes one command line
+                    line = os.fsdecode(argv).lstrip()
+                    quoted = line.startswith('"')
+                    first, _, rest = line[quoted:].partition('"' if quoted else " ")
+                    argv = [first, *rest.split()]
+                spawned(args[0] or argv[0], argv, event == "subprocess.Popen")
+            elif event in ("os.exec", "os.posix_spawn"):
+                spawned(args[0], args[1], True)
+            elif event in ("os.system", "os.startfile", "os.spawn"):
+                note("X", event)
+            elif event == "socket.connect":
+                host = args[1][0] if isinstance(args[1], tuple) else ""
+                if host and not str(host).startswith("127.") and host not in ("::1", "localhost"):
+                    note("N")
+        except Exception:  # never disturb the command; give up on precision instead
+            note("X", "internal")
+
+    os.write(log, b"S \n")
+    for module in list(sys.modules.values()):  # opened before this hook existed
+        if getattr(module, "__file__", None):
+            note("R", module.__file__)
+    if here in sys.path:
+        sys.path.remove(here)
+    for folder in sys.path:
+        if os.path.isdir(folder):
+            note("L", folder)
+            for name in os.listdir(folder):
+                if name.endswith(".pth"):
+                    note("R", os.path.join(folder, name))
+    sys.addaudithook(hook)
+    mine = sys.modules.pop("sitecustomize", None)
+    try:
+        import sitecustomize  # noqa: F401  the one this file stands in front of
+    except ImportError:
+        sys.modules["sitecustomize"] = mine
+
+
+def environment(folder, pycache):
+    """Set up `folder` and return the environment that makes a command record itself there."""
+    shutil.copyfile(__file__, os.path.join(folder, "sitecustomize.py"))
+    env = trace.cached_environment(pycache)
+    env["LAPSE_LOG"] = os.path.join(folder, "log")
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [folder, env.get("PYTHONPATH")]))
+    return env
+
+
+def read(folder, pycache):
+    """(files read, files written, folders listed, network used), or None if not followed fully."""
+    try:
+        with open(os.path.join(folder, "log"), encoding="utf-8", errors="surrogateescape") as log:
+            lines = [line.rstrip("\n").replace("\0", "\n") for line in log]
+    except OSError:
+        return None
+    found = {kind: {line[2:] for line in lines if line[0] == kind} for kind in "RWLXN"}
+    starts, expected = lines.count("S "), lines.count("P ")
+    if found["X"] or starts < 1 + expected:
+        return None
+    reads = {trace.source_of(path, pycache) or path for path in found["R"]}
+    return reads, found["W"], found["L"], bool(found["N"])
+
+
+if __name__ == "sitecustomize" and os.environ.get("LAPSE_LOG"):
+    _install(os.environ["LAPSE_LOG"])
