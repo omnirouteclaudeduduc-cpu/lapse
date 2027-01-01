@@ -210,6 +210,9 @@ trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
 | Sonnet, 18 sessions de chaque | sans `lapse` | 15 / 18 | 7 / 18 | 9 s | 0,047 $ |
 | | avec | **17 / 18** | 17 / 18 | 9 s | 0,053 $ |
 
+Sur un petit projet JavaScript du même genre (`bench/effect_js.py`), les tests sont verts à la fin dans 24 sessions
+sur 24 avec Haiku (18 sans `lapse`) et 6 sur 6 avec Sonnet (5 sans).
+
 Quand les modifications passent par un script du terminal au lieu des outils d'édition, les tests sont
 verts à la fin dans 46 sessions sur 48 avec Haiku (34 sans `lapse`) et 12 sur 12 avec Sonnet (10 sans).
 
