@@ -258,3 +258,36 @@ def test_a_check_only_settles_the_languages_it_runs(tmp_path):
     session.edit("api/a.py", project=project)
     session.ran("make test", project=project)  # may run anything
     assert session.handed_back() is None
+
+
+@pytest.mark.parametrize("command, where, settled", [
+    ("cd {}/a && npm test", "", "a"), ("npm --prefix b test", "", "b"), ("npm test", "a", "a"),
+    ("npm test", "", "ab"), ("(cd a && npm test); (cd b && npm test)", "", "ab"),
+    ("cd a && npm test && cd ../b && npm test", "", "ab"), ("for d in a b; do cd $d; npm test; done", "", "ab"),
+    ('cd "a" && npm test', "", "a"), ("npm test --workspaces", "", "ab")])
+def test_a_check_only_settles_the_packages_it_runs(tmp_path, command, where, settled):
+    (tmp_path / ".git").mkdir()
+    session, hints = Session(), []
+    for package in "ab":
+        (tmp_path / package / "src").mkdir(parents=True)
+        (tmp_path / package / "package.json").write_text(NPM)
+    for file in ("a/src/x.js", "b/src/x.js", "b/src/y.js"):
+        session.edit(str(tmp_path / file), project=str(tmp_path))
+        hints.append(bool(session.hint()))
+    assert hints == [True, True, False]
+    session.ran(command.replace("{}", str(tmp_path)), project=str(tmp_path / where))
+    left = {os.path.relpath(path, tmp_path)[0] for path in session.edited}
+    assert left == set("ab") - set(settled)
+    assert bool(session.handed_back()) == bool(left)
+
+
+def test_one_python_project_gets_one_hint(tmp_path):
+    (tmp_path / ".git").mkdir()
+    session, hints = Session(), []
+    (tmp_path / "pyproject.toml").write_text("")
+    for app in ("one", "two"):
+        (tmp_path / app / "tests").mkdir(parents=True)
+        (tmp_path / app / "tests" / "test_a.py").write_text("")
+        session.edit(str(tmp_path / app / "a.py"), project=str(tmp_path))
+        hints.append(bool(session.hint()))
+    assert hints == [True, False]

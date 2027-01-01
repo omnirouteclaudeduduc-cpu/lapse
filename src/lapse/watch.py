@@ -122,12 +122,48 @@ def _language(path):
     return _LANGUAGE.get(path.rsplit(".", 1)[-1])
 
 
-def _covers(command, path):
-    """Can this check say anything about this file? Yes unless it clearly runs other languages only."""
-    # shortcut: two packages in one language count as one, until sessions show that matters
+_FOLDER = re.compile(r"(?:\bcd|\bpushd|\s-C|\s--prefix|\s--cwd)[ =]+(?:\"([^\"\n]+)\"|'([^'\n]+)'|([^\s;&|)]+))")
+
+
+def _folders(command, start):
+    """Where a command works: the folders it goes to, or the one it starts in."""
+    found, here = set(), start
+    for match in _FOLDER.finditer(command):
+        for base in (here, start):
+            folder = os.path.normpath(os.path.join(base, match[1] or match[2] or match[3]))
+            if os.path.isdir(folder):
+                found.add(folder)
+                here = folder
+                break
+    return found or {start}
+
+
+def _related(one, other):
+    one, other = (os.path.normcase(os.path.realpath(folder)) for folder in (one, other))
+    return one == other or one.startswith(os.path.join(other, "")) or other.startswith(os.path.join(one, ""))
+
+
+def _covers(command, folders, path, project):
+    """Can this check say anything about this file? Yes unless it clearly ran for another language or package."""
     ran = {name for name, pattern in _RUNS.items() if re.search(pattern, command)}
     language = _language(path)
-    return not ran or language is None or language in ran
+    if ran and language and language not in ran:
+        return False
+    found = test_command(path, project)
+    return not found or any(_related(found[0], folder) for folder in folders if folder)
+
+
+_PACKAGE = ("package.json", "pyproject.toml", "setup.py", "setup.cfg", "pytest.ini", "go.mod", "Cargo.toml", "pom.xml")
+
+
+def _package(path, project):
+    """The nearest folder that declares a package: each has its own tests."""
+    folder, top = os.path.dirname(path), _repository(os.path.dirname(path)) or project
+    while folder != top and os.path.dirname(folder) != folder:
+        if any(os.path.exists(os.path.join(folder, name)) for name in _PACKAGE):
+            return folder
+        folder = os.path.dirname(folder)
+    return top
 
 
 def _text(path):
@@ -193,7 +229,8 @@ class Session:
         self.command, self.verdict = None, "never"
         self.edited = {}        # files edited since the last check, in order, and their project
         self.active = False     # code was edited since the agent last handed back
-        self.hinted = set()     # languages and test commands already given
+        self.folders = {""}     # where the last check ran
+        self.hinted = set()     # (language, package) and test commands already given
         self.told = False       # this situation was already reported
 
     def edit(self, path, before="", project=""):
@@ -204,21 +241,21 @@ class Session:
             self.active = True
 
     def hint(self):
-        """At the first edit in a language, its test command: run before the end, it saves a turn."""
+        """At the first edit in a language and package, its test command: run before the end, it saves a turn."""
         path, project = list(self.edited.items())[-1] if self.edited else ("", "")
-        language = _language(path)
-        if not path or language in self.hinted:
+        package = (_language(path), _package(path, project)) if path else None
+        if not path or package in self.hinted:
             return None
         found = test_command(path, project)
         if not found or found in self.hinted:
             return None
-        self.hinted |= {found, language} - {None}
+        self.hinted |= {found, package}
         return f"lapse: once your edits are done, run `{found[1]}` in {found[0]} before you answer."
 
-    def checked(self, command, verdict):
-        self.command, self.verdict = command, verdict
+    def checked(self, command, verdict, project=""):
+        self.command, self.verdict, self.folders = command, verdict, _folders(command, project)
         self.edited = {path: project for path, project in self.edited.items()
-                       if not _covers(command, path) and test_command(path, project)}
+                       if not _covers(command, self.folders, path, project) and test_command(path, project)}
         self.told = False
 
     def ran(self, command, output="", failed=False, background=False, project=""):
@@ -226,7 +263,7 @@ class Session:
         if _LAPSE.search(command):
             self.checked(command, None)
         elif verdict:
-            self.checked(command, "started" if background else verdict)
+            self.checked(command, "started" if background else verdict, project)
             self.active |= edits
         if after:
             self.edit(after, project=project)
@@ -248,7 +285,7 @@ class Session:
                     "or say plainly that it fails and why.")
         files = ", ".join(list(self.edited)[-5:])
         apart = {path: project for path, project in self.edited.items()
-                 if self.verdict == "never" or not _covers(self.command, path)}
+                 if self.verdict == "never" or not _covers(self.command, self.folders, path, project)}
         found = dict(filter(None, (test_command(path, project) for path, project in apart.items())))
         if found:
             run = "; ".join(f"`{command}` in {folder}" for folder, command in found.items())
