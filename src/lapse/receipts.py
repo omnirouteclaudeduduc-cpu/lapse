@@ -187,12 +187,14 @@ def backend():
     return "observe" if trace.available() else "python"
 
 
-def _observe(root, command, strict, ignore, **options):
+def _observe(root, command, strict, ignore, known=(), **options):
     with _locked(root):
         stamp = os.path.join(root, STORE, "stamp")
         with open(stamp, "w"):
             pass
         started = os.stat(stamp).st_mtime_ns
+    # What an earlier run read in the project: a test may rewrite such a file as it was.
+    before = {path: file_state(path) for path in known if path.startswith(root + os.sep)}
     obs = trace.run(command, root, os.path.join(root, STORE, "pyc"), strict, **options)
     obs.reads |= _interpreters(obs.executed, root)
 
@@ -204,7 +206,7 @@ def _observe(root, command, strict, ignore, **options):
         if not _relevant(path, root):
             continue
         files[path] = code_state(path, root) if path in obs.imported else file_state(path)
-        if "file:" in files[path] and os.stat(path).st_mtime_ns > started:
+        if "file:" in files[path] and os.stat(path).st_mtime_ns > started and file_state(path) != before.get(path):
             unstable.append(f"modified during the run: {path}")
     for path in sorted(obs.probes):
         if _relevant(path, root):
@@ -315,7 +317,8 @@ def record(root, command, claim, extra_env=(), strict=False, ignore=(), **option
     resolved = trace.resolve(command[0], root)
     wanted = backend()
     if wanted == "observe":
-        found = _observe(root, command, strict, ignore, **options)
+        earlier = load(root).get(claim, {"files": ()})
+        found = _observe(root, command, strict, ignore, earlier["files"], **options)
     else:
         found = _snapshot(root, command, strict, ignore, python=wanted == "python", **options)
     used, code, unstable, files, listings = found

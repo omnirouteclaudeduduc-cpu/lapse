@@ -144,3 +144,11 @@ def test_a_comment_expires_only_what_read_it(project):
     receipt = receipts.record(project, [sys.executable, "text.py"], "c")
     put(project, "helper.py", "# note\n")
     assert receipts.status(receipt, project)[0] == "STALE"
+
+
+def test_an_input_rewritten_as_it_was_is_certified_the_second_time(project):
+    command = [sys.executable, "-c", "t = open('README.md').read(); open('README.md', 'w').write(t)"]
+    states = [receipts.status(receipts.record(project, command, "c"), project)[0] for _ in range(2)]
+    assert states == ["STALE", "PASS"]
+    command[-1] = command[-1].replace("write(t)", "write(t + 'x')")
+    assert receipts.status(receipts.record(project, command, "c"), project)[0] == "STALE"
