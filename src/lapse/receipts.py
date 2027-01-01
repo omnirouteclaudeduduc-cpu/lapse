@@ -2,12 +2,15 @@
 import contextlib
 import hashlib
 import json
+import marshal
 import os
 import re
 import stat
 import subprocess
 import tempfile
 import time
+import types
+import warnings
 import zipfile
 
 from . import pytrace, trace
@@ -55,7 +58,43 @@ def type_state(path):
     return "type:" + state
 
 
-def current_state(path, recorded):
+def _bare(code):
+    """Bytecode without what comments and blank lines move: line numbers."""
+    consts = tuple(_bare(c) if isinstance(c, types.CodeType) else c for c in code.co_consts)
+    return code.replace(co_consts=consts, co_firstlineno=1, co_linetable=b"", co_filename="")
+
+
+def compiled(source):
+    """What a Python source does, whatever its comments and layout; None if it does not compile."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return _digest(marshal.dumps(_bare(compile(source, "", "exec", dont_inherit=True)), 2))
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+
+
+def code_state(path, root):
+    """For a source that was only imported: what it compiles to, then its content."""
+    state = file_state(path)
+    if not path.startswith(root + os.sep) or "site-packages" in path:
+        return state  # not edited by hand, and there are many
+    try:
+        with open(path, "rb") as handle:
+            code = compiled(handle.read())
+    except OSError:
+        return state
+    return f"code:{code}:{state}" if code else state
+
+
+def current_state(path, recorded, root):
+    if recorded.startswith("code:"):
+        if recorded.split(":", 2)[2] == file_state(path):
+            return recorded
+        new = code_state(path, root)
+        # exec bit and links come before "file:"
+        same = new.startswith("code:") and (new.rsplit("file:", 1)[0] == recorded.rsplit("file:", 1)[0])
+        return recorded if same else new
     return type_state(path) if recorded.startswith("type:") else file_state(path)
 
 
@@ -164,7 +203,7 @@ def _observe(root, command, strict, ignore, **options):
     for path in sorted(obs.reads):
         if not _relevant(path, root):
             continue
-        files[path] = file_state(path)
+        files[path] = code_state(path, root) if path in obs.imported else file_state(path)
         if "file:" in files[path] and os.stat(path).st_mtime_ns > started:
             unstable.append(f"modified during the run: {path}")
     for path in sorted(obs.probes):
@@ -234,12 +273,14 @@ def _snapshot(root, command, strict, ignore, stdout=None, stderr=None, timeout=N
     unstable = []
     precise = not isinstance(seen, str)
     if precise:
-        reads, writes, folders, network = seen
+        reads, imported, writes, folders, network = seen
         trace.drop_doubtful(pycache, reads)
         reads = {p for p in map(_canonical, reads) if _relevant(p, root)}
         writes = set(map(_canonical, writes))
         unstable = ["used the network"] if network else []
         moved = [p for p in moved if p in reads or p not in writes]
+        for path in files.keys() & set(map(_canonical, imported)):
+            files[path] = code_state(path, root)
         for path in files.keys() - reads:  # never opened: only its existence and type may matter
             files[path] = type_state(path)
         for path in reads - files.keys():
@@ -345,7 +386,7 @@ def reasons(receipt, root):
     current = _env_state(receipt["env"])
     why += [f"env changed: {n}" for n, old in receipt["env"].items() if current[n] != old]
     for path, old in receipt["files"].items():
-        new = current_state(path, old)
+        new = current_state(path, old, root)
         if new != old:
             verb = "appeared" if old.endswith("absent") else "removed" if new.endswith("absent") else "changed"
             why.append(f"{verb}: {path}")

@@ -11,7 +11,8 @@
       "input": {
        "project": "${cwd}",
        "event": "PostToolUse",
-       "path": "${tool_input.file_path}"
+       "path": "${tool_input.file_path}",
+       "before": "${tool_response.originalFile}"
       }
      }
     ]

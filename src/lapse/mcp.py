@@ -31,7 +31,7 @@ TOOLS = [
     {"name": "lapse_hook", "description": "Used by the plugin's hooks. Prefer lapse_check.",
      "inputSchema": {"type": "object", "required": ["project"], "properties": {
          name: {"type": "string"} for name in (
-             "project", "event", "path", "command", "output", "background", "stop_hook_active")}}},
+             "project", "event", "path", "before", "command", "output", "background", "stop_hook_active")}}},
     {"name": "lapse_forget", "description": "Drop a recorded claim.",
      "inputSchema": {"type": "object", "required": ["project", "claim"], "properties": {
          "project": _PROJECT, "claim": {"type": "string"}}}},
@@ -60,7 +60,7 @@ def _hook(args):
     event = args.get("event", "Stop")
     if event != "Stop":
         if args.get("path"):
-            SESSION.edit(args["path"])
+            SESSION.edit(args["path"], args.get("before", ""))
         if args.get("command"):
             SESSION.ran(args["command"], args.get("output", ""), event == "PostToolUseFailure",
                         args.get("background") == "true")

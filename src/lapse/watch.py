@@ -7,11 +7,13 @@ import json
 import os
 import re
 
+from . import receipts
+
 _START = r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+|timeout\s+\S+\s+)*"
 # Tests, builds, linters and type checkers: any of them counts, in the agent's favour.
 CHECK = re.compile(
-    _START + r"(?:(?:npm|pnpm|yarn|bun)\s+(?:(?:-C|--filter|--prefix|-w|--workspace)[ =]\S+\s+|-\w+\s+)*(?:run\s+|exec\s+)?"
-    r"(?:-\w+\s+)*(?:[\w:-]*(?:test|check|lint|build|types?|vitest|tsc|verify)[\w:-]*)"
+    _START + r"(?:(?:npm|pnpm|yarn|bun)\s+(?:(?:-C|--filter|--prefix|-w|--workspace)[ =]\S+\s+|-\w+\s+){0,9}(?:run\s+|exec\s+)?"
+    r"(?:-\w+\s+){0,9}(?:[\w:-]*(?:test|check|lint|build|types?|vitest|tsc|verify)[\w:-]*)"
     r"|(?:npx|bunx)\s+(?:-\S+\s+)*(?:tsx\s+(?:\S+\s+)*?--test|\S*vitest\S*|tsx\s+\S*vitest\S*|tsc|tsgo|jest|eslint|biome|svelte-check|playwright\s+test)\b"
     r"|node\s+(?:-\S+\s+)*--(?:test|check)\b|(?:\S*/)?(?:tsc|tsgo|vitest|jest|eslint|biome|pytest|mypy|ruff|luac)\b"
     r"|(?:uv\s+run\s+)?(?:\S*[/\\])?(?:python[\d.]*|py)(?:\.exe)?\s+(?:-[\d.]+\s+)?-m\s+(?:pytest|unittest|py_compile|mypy)\b|uv\s+run\s+(?:pytest|ruff|mypy)\b"
@@ -98,6 +100,14 @@ def test_command(path):
     return None
 
 
+def _only_comments(path, before):
+    """Did this edit of a Python file leave what it does unchanged? Then there is nothing to check."""
+    if not (before and path.endswith(".py")):
+        return False
+    code = receipts.compiled(before)
+    return code is not None and code == receipts.compiled(_text(path))
+
+
 class Session:
     def __init__(self):
         self.command, self.verdict = None, "never"
@@ -105,8 +115,8 @@ class Session:
         self.active = False     # code was edited since the agent last handed back
         self.told = False       # this situation was already reported
 
-    def edit(self, path):
-        if is_code(path):
+    def edit(self, path, before=""):
+        if is_code(path) and not _only_comments(path, before):
             self.edited[path] = None
             self.active = True
 

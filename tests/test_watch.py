@@ -51,3 +51,14 @@ def test_the_agent_is_given_the_command(monkeypatch):
     session.edit("/p/a.go")
     session.edit("/p/b.go")
     assert session.handed_back().count("`go test ./...` in /p") == 1
+
+
+def test_a_python_edit_that_only_touches_comments_needs_no_check(tmp_path, monkeypatch):
+    monkeypatch.setattr("lapse.watch.is_code", lambda path: True)  # it ignores temporary folders
+    file = tmp_path / "a.py"
+    for after, speaks in (("x = 1  # one\n\n", False), ("# one\nx = 1\n", False), ("x = 2\n", True),
+                          ("x = \n", True), ("'doc'\nx = 1\n", True)):
+        file.write_text(after)
+        session = Session()
+        session.edit(str(file), "x = 1\n")
+        assert bool(session.handed_back()) == speaks, after

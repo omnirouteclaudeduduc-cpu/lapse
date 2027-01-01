@@ -10,6 +10,7 @@ import os
 import sys
 
 if __name__ != "sitecustomize":
+    import collections
     import shutil
 
     from . import trace
@@ -28,7 +29,8 @@ def _install(log_path):
         path = os.fsdecode(path)
         if kind in "RWL":
             path = os.path.abspath(path)
-        if (kind, path) not in seen:
+        # Every opening of a source, and every bytecode written, counts: see trace.only_imported.
+        if (kind, path) not in seen or (kind == "R" and path.endswith(".py")) or path.endswith(".pyc"):
             seen.add((kind, path))
             line = f"{kind} {path}".replace("\n", "\0") + "\n"
             os.write(log, line.encode("utf-8", "surrogateescape"))
@@ -114,6 +116,7 @@ def _install(log_path):
     for module in list(sys.modules.values()):  # opened before this hook existed
         if getattr(module, "__file__", None):
             note("R", module.__file__)
+            note("R", module.__file__)  # twice: whether its text was read is not known
     if here in sys.path:
         sys.path.remove(here)
     for folder in sys.path:
@@ -140,7 +143,7 @@ def environment(folder, pycache):
 
 
 def read(folder, pycache):
-    """(files read, files written, folders listed, network used), or why it was not fully followed."""
+    """(files read, those only imported, files written, folders listed, network used), or why it was not fully followed."""
     try:
         with open(os.path.join(folder, "log"), encoding="utf-8", errors="surrogateescape") as log:
             lines = [line.rstrip("\n").replace("\0", "\n") for line in log]
@@ -151,6 +154,7 @@ def read(folder, pycache):
         return "it used " + sorted(found["X"])[0]
     if lines.count("S ") < 1 + lines.count("P "):
         return "a Python child started without the recorder"
+    opened = collections.Counter(line[2:] for line in lines if line.startswith("R "))
     reads, drives = set(), {os.path.splitdrive(path)[0] for path in found["R"] | found["L"]}
     for path in found["R"]:
         if not path.startswith(pycache + os.sep):
@@ -161,7 +165,13 @@ def read(folder, pycache):
             if not sources:
                 return f"the source of {path} is unknown"
             reads |= sources
-    return reads, found["W"], found["L"], bool(found["N"])
+            opened.update(dict.fromkeys(sources, 0))
+    compiled = collections.Counter()
+    for line in lines:
+        if line.startswith("W ") and line.endswith(".pyc"):
+            tail = trace.source_of(line[2:], pycache)
+            compiled.update(drive + tail for drive in drives if tail)
+    return reads, trace.only_imported(opened, compiled), found["W"], found["L"], bool(found["N"])
 
 
 if __name__ == "sitecustomize" and os.environ.get("LAPSE_LOG"):
