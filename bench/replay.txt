@@ -1,9 +1,102 @@
-itsdangerous-2.1.0: mode=observe lapse=PASS []
+boltons-24.0.0: mode=observe baseline=(1, ['1 failed', '415 passed']) lapse=FAIL []
+  19 changes, 4 change the answer: missed 0 [], needless 9, right 10
+  seconds: bare=1.43  first=2.23  next=1.77
+click-8.1.7: mode=observe baseline=(0, ['1 xfailed', '21 skipped', '589 passed']) lapse=PASS []
+  101 changes, 9 change the answer: missed 0 [], needless 65, right 36
+  seconds: bare=0.92  first=1.55  next=1.35
+flask-3.0.2: mode=observe baseline=(1, ['4 failed', '480 passed']) lapse=FAIL []
+  32 changes, 2 change the answer: missed 0 [], needless 11, right 21
+  seconds: bare=1.45  first=3.43  next=2.05
+h11-0.14.0: mode=observe baseline=(0, ['78 passed']) lapse=PASS []
+  23 changes, 2 change the answer: missed 0 [], needless 12, right 11
+  seconds: bare=0.29  first=1.36  next=0.46
+idna-3.7: mode=observe baseline=(0, ['32 passed']) lapse=PASS []
+  19 changes, 1 change the answer: missed 0 [], needless 10, right 9
+  seconds: bare=0.22  first=1.07  next=0.35
+itsdangerous-2.1.0: mode=observe baseline=(0, ['296 passed']) lapse=PASS []
   33 changes, 5 change the answer: missed 0 [], needless 14, right 19
-  seconds: bare=0.71  first=2.01  next=1.06
-click-8.1.7: mode=observe lapse=PASS []
-  101 changes, 9 change the answer: missed 0 [], needless 69, right 32
-  seconds: bare=0.88  first=2.07  next=1.71
+  seconds: bare=0.80  first=0.96  next=0.73
+jinja2-3.1.4: mode=observe baseline=(1, ['6 failed', '845 passed']) lapse=FAIL []
+  43 changes, 16 change the answer: missed 0 [], needless 10, right 33
+  seconds: bare=1.82  first=2.67  next=2.17
+marshmallow-3.22.0: mode=observe baseline=(1, ['1 failed', '1230 passed']) lapse=FAIL []
+  15 changes, 4 change the answer: missed 0 [], needless 4, right 11
+  seconds: bare=1.25  first=3.37  next=1.83
+more-itertools-10.4.0: mode=observe baseline=(0, ['1 skipped', '662 passed']) lapse=PASS []
+  8 changes, 1 change the answer: missed 0 [], needless 4, right 4
+  seconds: bare=1.72  first=2.69  next=1.90
+toolz-0.12.1: mode=observe baseline=(1, ['178 passed', '2 failed']) lapse=FAIL []
+  8 changes, 2 change the answer: missed 0 [], needless 3, right 5
+  seconds: bare=0.54  first=2.69  next=0.66
+werkzeug-3.0.4: mode=observe baseline=(1, ['1 skipped', '24 errors', '880 passed']) lapse=FAIL []
+  24 changes, 4 change the answer: missed 0 [], needless 10, right 14
+  seconds: bare=5.81  first=10.64  next=6.11
+boltons-24.0.0: mode=python baseline=(1, ['1 failed', '415 passed']) lapse=FAIL []
+  19 changes, 4 change the answer: missed 0 [], needless 9, right 10
+  seconds: bare=1.32  first=1.83  next=1.56
+click-8.1.7: mode=snapshot baseline=(0, ['1 xfailed', '21 skipped', '589 passed']) lapse=PASS []
+  101 changes, 9 change the answer: missed 0 [], needless 92, right 9
+  seconds: bare=2.09  first=2.35  next=1.91
+flask-3.0.2: mode=python baseline=(1, ['4 failed', '480 passed']) lapse=FAIL []
+  32 changes, 2 change the answer: missed 0 [], needless 13, right 19
+  seconds: bare=1.48  first=3.08  next=1.73
+h11-0.14.0: mode=python baseline=(0, ['78 passed']) lapse=PASS []
+  23 changes, 2 change the answer: missed 0 [], needless 12, right 11
+  seconds: bare=0.34  first=1.42  next=0.58
+idna-3.7: mode=python baseline=(0, ['32 passed']) lapse=PASS []
+  19 changes, 1 change the answer: missed 0 [], needless 10, right 9
+  seconds: bare=0.23  first=1.08  next=0.35
+itsdangerous-2.1.0: mode=python baseline=(0, ['296 passed']) lapse=PASS []
+  33 changes, 5 change the answer: missed 0 [], needless 20, right 13
+  seconds: bare=1.33  first=1.64  next=1.53
+jinja2-3.1.4: mode=python baseline=(1, ['6 failed', '845 passed']) lapse=FAIL []
+  43 changes, 16 change the answer: missed 0 [], needless 11, right 32
+  seconds: bare=3.38  first=4.18  next=3.73
+marshmallow-3.22.0: mode=python baseline=(1, ['1 failed', '1230 passed']) lapse=FAIL []
+  15 changes, 4 change the answer: missed 0 [], needless 5, right 10
+  seconds: bare=1.25  first=2.85  next=1.42
+more-itertools-10.4.0: mode=python baseline=(0, ['1 skipped', '662 passed']) lapse=PASS []
+  8 changes, 1 change the answer: missed 0 [], needless 4, right 4
+  seconds: bare=1.67  first=2.44  next=1.74
+toolz-0.12.1: mode=python baseline=(1, ['178 passed', '2 failed']) lapse=FAIL []
+  8 changes, 2 change the answer: missed 0 [], needless 3, right 5
+  seconds: bare=0.35  first=1.35  next=0.45
+werkzeug-3.0.4: mode=python baseline=(1, ['1 skipped', '24 errors', '880 passed']) lapse=FAIL []
+  24 changes, 4 change the answer: missed 0 [], needless 10, right 14
+  seconds: bare=4.02  first=6.75  next=4.58
+boltons-24.0.0: mode=snapshot baseline=(1, ['1 failed', '415 passed']) lapse=FAIL []
+  19 changes, 4 change the answer: missed 0 [], needless 15, right 4
+  seconds: bare=1.41  first=1.45  next=1.48
+click-8.1.7: mode=snapshot baseline=(0, ['1 xfailed', '21 skipped', '589 passed']) lapse=PASS []
+  101 changes, 9 change the answer: missed 0 [], needless 92, right 9
+  seconds: bare=0.98  first=0.96  next=1.06
+flask-3.0.2: mode=snapshot baseline=(1, ['4 failed', '480 passed']) lapse=FAIL []
+  32 changes, 2 change the answer: missed 0 [], needless 30, right 2
+  seconds: bare=1.57  first=1.63  next=1.61
+h11-0.14.0: mode=snapshot baseline=(0, ['78 passed']) lapse=PASS []
+  23 changes, 2 change the answer: missed 0 [], needless 21, right 2
+  seconds: bare=0.36  first=0.38  next=0.37
+idna-3.7: mode=snapshot baseline=(0, ['32 passed']) lapse=PASS []
+  19 changes, 1 change the answer: missed 0 [], needless 18, right 1
+  seconds: bare=0.23  first=0.28  next=0.27
+itsdangerous-2.1.0: mode=snapshot baseline=(0, ['296 passed']) lapse=PASS []
+  33 changes, 5 change the answer: missed 0 [], needless 28, right 5
+  seconds: bare=0.82  first=0.92  next=1.25
+jinja2-3.1.4: mode=snapshot baseline=(1, ['6 failed', '845 passed']) lapse=FAIL []
+  43 changes, 16 change the answer: missed 0 [], needless 27, right 16
+  seconds: bare=1.93  first=1.98  next=1.89
+marshmallow-3.22.0: mode=snapshot baseline=(1, ['1 failed', '1230 passed']) lapse=FAIL []
+  15 changes, 4 change the answer: missed 0 [], needless 11, right 4
+  seconds: bare=1.39  first=1.29  next=1.35
+more-itertools-10.4.0: mode=snapshot baseline=(0, ['1 skipped', '662 passed']) lapse=PASS []
+  8 changes, 1 change the answer: missed 0 [], needless 7, right 1
+  seconds: bare=1.79  first=1.76  next=1.72
+toolz-0.12.1: mode=snapshot baseline=(1, ['178 passed', '2 failed']) lapse=FAIL []
+  8 changes, 2 change the answer: missed 0 [], needless 6, right 2
+  seconds: bare=0.36  first=0.44  next=0.41
+werkzeug-3.0.4: mode=snapshot baseline=(1, ['1 skipped', '24 errors', '880 passed']) lapse=FAIL []
+  24 changes, 4 change the answer: missed 0 [], needless 20, right 4
+  seconds: bare=3.38  first=3.39  next=3.03
 cobra-v1.8.0: mode=observe lapse=PASS []
   24 changes, 5 change the answer: missed 0 [], needless 13, right 11
   seconds: bare=0.10  first=0.86  next=0.81
@@ -13,18 +106,6 @@ qs-6.13.0: mode=observe lapse=PASS []
 semver-1.0.22: mode=observe lapse=PASS []
   8 changes, 0 change the answer: missed 0 [], needless 7, right 1  (not restored: changed: /root/.cargo/.global-cache)
   seconds: bare=0.22  first=1.33  next=1.24
-itsdangerous-2.1.0: mode=python lapse=PASS []
-  33 changes, 5 change the answer: missed 0 [], needless 20, right 13
-  seconds: bare=0.74  first=1.73  next=0.87
-click-8.1.7: mode=snapshot lapse=PASS []
-  101 changes, 9 change the answer: missed 0 [], needless 92, right 9
-  seconds: bare=0.93  first=1.31  next=1.01
-itsdangerous-2.1.0: mode=snapshot lapse=PASS []
-  33 changes, 5 change the answer: missed 0 [], needless 28, right 5
-  seconds: bare=0.78  first=0.76  next=0.77
-click-8.1.7: mode=snapshot lapse=PASS []
-  101 changes, 9 change the answer: missed 0 [], needless 92, right 9
-  seconds: bare=0.89  first=1.01  next=0.91
 cobra-v1.8.0: mode=snapshot lapse=PASS []
   24 changes, 5 change the answer: missed 0 [], needless 19, right 5
   seconds: bare=0.09  first=0.13  next=0.12

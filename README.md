@@ -197,7 +197,8 @@ dans `bench/replay.txt`).
 | qs (Node) | 12 | 1 | **0** | 11 | | 4 |
 | semver (Rust) | 8 | 0 | **0** | 8 | | 7 |
 
-Aucun de ces projets n'utilise de base de données ni de service : c'est un bon signe, pas une garantie.
+Six des projets Python ont déjà quelques tests en échec dans cet environnement ; on compare alors la liste des
+résultats. Aucun de ces projets n'utilise de base de données ni de service : c'est un bon signe, pas une garantie.
 
 **Effet sur Claude** (`bench/effect.py`) : six demandes sur un petit projet, dont la conséquence se
 trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
@@ -208,6 +209,9 @@ trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
 | | avec | **30 / 30** | 30 / 30 | 8 s | 0,0035 $ |
 | Sonnet, 18 sessions de chaque | sans `lapse` | 15 / 18 | 7 / 18 | 9 s | 0,047 $ |
 | | avec | **17 / 18** | 17 / 18 | 9 s | 0,053 $ |
+
+Quand les modifications passent par un script du terminal au lieu des outils d'édition, les tests sont
+verts à la fin dans 46 sessions sur 48 avec Haiku (34 sans `lapse`) et 12 sur 12 avec Sonnet (10 sans).
 
 À lire avec prudence : les demandes ont été choisies par l'auteur pour avoir une conséquence cachée
 qu'un test existant révèle. C'est le cas favorable à `lapse` ; sans test qui couvre le changement, il
