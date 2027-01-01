@@ -133,17 +133,27 @@ def environment(folder, pycache):
 
 
 def read(folder, pycache):
-    """(files read, files written, folders listed, network used), or None if not followed fully."""
+    """(files read, files written, folders listed, network used), or why it was not fully followed."""
     try:
         with open(os.path.join(folder, "log"), encoding="utf-8", errors="surrogateescape") as log:
             lines = [line.rstrip("\n").replace("\0", "\n") for line in log]
     except OSError:
-        return None
+        return "Python did not start with the recorder"
     found = {kind: {line[2:] for line in lines if line[0] == kind} for kind in "RWLXN"}
-    starts, expected = lines.count("S "), lines.count("P ")
-    if found["X"] or starts < 1 + expected:
-        return None
-    reads = {trace.source_of(path, pycache) or path for path in found["R"]}
+    if found["X"]:
+        return "it used " + sorted(found["X"])[0]
+    if lines.count("S ") < 1 + lines.count("P "):
+        return "a Python child started without the recorder"
+    reads, drives = set(), {os.path.splitdrive(path)[0] for path in found["R"] | found["L"]}
+    for path in found["R"]:
+        if not path.startswith(pycache + os.sep):
+            reads.add(path)
+        elif os.path.isfile(path):  # bytecode: what matters is its source
+            tail = trace.source_of(path, pycache)
+            sources = {drive + tail for drive in drives if os.path.isfile(drive + tail)} if tail else ()
+            if not sources:
+                return f"the source of {path} is unknown"
+            reads |= sources
     return reads, found["W"], found["L"], bool(found["N"])
 
 

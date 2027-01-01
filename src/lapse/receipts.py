@@ -227,12 +227,13 @@ def _snapshot(root, command, strict, ignore, stdout=None, stderr=None, timeout=N
     with tempfile.TemporaryDirectory() as tmp:
         code = trace.execute([program, *command[1:]], timeout, cwd=root, stdout=stdout, stderr=stderr,
                              env=pytrace.environment(tmp, pycache) if python else None)
-        seen = pytrace.read(tmp, pycache) if python else None
+        seen = pytrace.read(tmp, pycache) if python else "it is not a Python command"
     files, listings = _scan(root, ignore, with_git)
     # Without observing the run, a change made while it ran cannot be told apart from an output.
     moved = sorted(p for p in before.keys() | files.keys() if before.get(p) != files.get(p))
     unstable = []
-    if seen:
+    precise = not isinstance(seen, str)
+    if precise:
         reads, writes, folders, network = seen
         trace.drop_doubtful(pycache, reads)
         reads = {p for p in map(_canonical, reads) if _relevant(p, root)}
@@ -258,7 +259,8 @@ def _snapshot(root, command, strict, ignore, stdout=None, stderr=None, timeout=N
         files[path] = file_state(path)
     for path in _site_dirs(program):
         listings[path] = {"excluded": [], "state": listing_state(path, [])}
-    return "python" if seen else "snapshot", code, unstable, files, listings
+    mode = "python" if precise else f"snapshot ({seen})" if python else "snapshot"
+    return mode, code, unstable, files, listings
 
 
 def _canonical(path):
@@ -276,10 +278,12 @@ def record(root, command, claim, extra_env=(), strict=False, ignore=(), **option
     else:
         found = _snapshot(root, command, strict, ignore, python=wanted == "python", **options)
     used, code, unstable, files, listings = found
+    used, _, imprecise = used.partition(" ")
 
     receipt = {
         "command": list(command),
         "backend": used,
+        "imprecise": imprecise.strip("()"),
         "strict": strict,
         "ignore": list(ignore),
         "resolved": resolved,

@@ -92,7 +92,7 @@ def call(name, args):
                                       args.get("strict", False), args.get("ignore", []), **options)
             state, why = receipts.status(receipt, root)
             SESSION.checked(" ".join(command), None)  # its receipt says more than the edits do
-            return json.dumps({"claim": claim, "status": state, "mode": receipt["backend"],
+            return json.dumps({"claim": claim, "status": state, "mode": receipt["backend"], "imprecise": receipt["imprecise"],
                                "exit_code": receipt["exit_code"], "reasons": why[:10],
                                "output_tail": _tail(log)}, ensure_ascii=False, indent=1)
         if name != "lapse_check":

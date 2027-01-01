@@ -46,8 +46,7 @@ def source_of(path, pycache):
     match = re.match(r"(.+)\.(?:cpython-|pypy|graalpy)\d+t?\b[^/\\]*\.pyc$", path[len(pycache):])
     if not match:
         return None
-    source = match[1] + ".py"
-    return source if os.name != "nt" else source[1] + ":" + source[2:]  # \C\x -> C:\x
+    return match[1] + ".py"  # on Windows Python leaves the drive out: see pytrace.read
 
 
 class TraceError(RuntimeError):
@@ -234,12 +233,13 @@ def cached_environment(pycache):
 def drop_doubtful(pycache, sources):
     """Python trusts a source's size and date in seconds: forget bytecode made within a second or
     so of an edit, or a same-size edit could run the old code."""
+    sources = {os.path.splitdrive(path)[1]: path for path in sources}
     for base, _, names in os.walk(pycache):
         for name in names:
             path = os.path.join(base, name)
-            source = source_of(path, pycache)
+            source = sources.get(source_of(path, pycache))
             with contextlib.suppress(OSError):
-                if source in sources and os.stat(path).st_mtime - os.stat(source).st_mtime < 2:
+                if source and os.stat(path).st_mtime - os.stat(source).st_mtime < 2:
                     os.remove(path)
 
 

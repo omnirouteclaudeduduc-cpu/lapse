@@ -39,6 +39,8 @@ def _run(root, args):
     receipt = receipts.record(root, command, claim, args.env, args.strict, args.ignore)
     print(f"lapse: exit={receipt['exit_code']} files={len(receipt['files'])} "
           f"dirs={len(receipt['listings'])} mode={receipt['backend']} claim={claim!r}", file=sys.stderr)
+    if receipt["imprecise"]:
+        print(f"lapse: any change will expire this result, {receipt['imprecise']}", file=sys.stderr)
     for note in receipt["unstable"][:5]:
         print(f"lapse: cannot certify, {note}", file=sys.stderr)
     code = receipt["exit_code"]

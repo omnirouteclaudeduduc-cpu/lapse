@@ -72,7 +72,8 @@ def test_python_children_are_followed(project):
                             "if __name__ == '__main__':\n"
                             "    with m.get_context('spawn').Pool(1) as p: p.map(f, [1])\n")
     for script in ("parent.py", "pool.py"):
-        assert record(project, script)["backend"] == "python"
+        receipt = record(project, script)
+        assert receipt["backend"] == "python", receipt["imprecise"]
         assert state(project) == "PASS"
         put(project, "README.md")
         assert state(project) == "PASS"
@@ -110,7 +111,8 @@ def test_an_existing_sitecustomize_still_runs(project, monkeypatch):
     os.mkdir(os.path.join(project, "site"))
     put(project, "site/sitecustomize.py", "import builtins\nbuiltins.MINE = 1\n")
     monkeypatch.setenv("PYTHONPATH", os.path.join(project, "site"))
-    receipt = record(project, "-c", "import sys; assert MINE and 'lapse' not in ' '.join(sys.path)")
+    receipt = record(project, "-c", "import os, sys; assert MINE\n"
+                     "assert not any(os.path.exists(os.path.join(p, 'log')) for p in sys.path)")
     assert receipt["exit_code"] == 0 and receipt["backend"] == "python"
     put(project, "site/sitecustomize.py")
     assert state(project) == "STALE"
