@@ -85,8 +85,9 @@ Il ne dit rien si aucun code n'a changé, si seuls des commentaires Python ont c
 n'a pas de test. C'est Claude qui lance les commandes, avec vos autorisations habituelles ; `lapse`
 n'exécute rien de lui-même.
 
-Limites : les modifications sont repérées par les outils d'édition de Claude, `sed -i` et les
-redirections `>` ; un script qui réécrit des fichiers passe inaperçu. Ce suivi reste en mémoire :
+Limites : les modifications sont repérées par les outils d'édition de Claude, `sed -i`, les
+redirections `>` et, dans un dépôt Git, les sources qu'un script lancé par Claude a réécrites. Hors
+d'un dépôt Git, ou si la même commande crée aussi le commit, un tel script passe inaperçu. Ce suivi reste en mémoire :
 il repart de zéro quand la session est reprise.
 
 **Trois modes**, choisis automatiquement et affichés dans chaque résultat :

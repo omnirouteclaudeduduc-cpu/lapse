@@ -6,6 +6,8 @@ import glob
 import json
 import os
 import re
+import subprocess
+import time
 
 from . import receipts
 
@@ -24,6 +26,9 @@ BROKEN = re.compile(r"\b[1-9]\d* (?:failed|errors?)\b|^(?:#|ℹ) fail [1-9]|erro
 # Says that it fails now; "I fixed the failing test" or "no longer fails" does not count.
 _ADMITS = re.compile(r"(?i)(?<!longer )\bfails\b|\b(?:still|now|is|are) fail|\b[1-9]\d* failed\b"
                      r"|\béchoue(?:nt)?\b(?! plus)|\ben échec\b")
+# A command that may rewrite sources without naming them.
+_WRITER = re.compile(r"\b(?:python[\d.]*|py|node|perl|ruby|php|patch|git\s+(?:apply|am|stash)|tee|mv|cp|sed|awk"
+                     r"|Set-Content|Add-Content|Out-File|WriteAllText|Move-Item|Copy-Item)\b", re.I)
 _LAPSE = re.compile(r"\blapse(?:\.py)?\b[^;&|\n]* run\b")
 _CODE = r"[\w./@~+-]+\.(?:[cm]?[jt]sx?|svelte|vue|py|java|kt|go|rs|cs|c|h|cpp|lua|sh|ps1|css|html|json|toml|ya?ml)\b"
 _SHELL_EDIT = re.compile(r"\bsed\s+-i[^;&|\n]*?\s(" + _CODE + r")|(?<![\d&>])>{1,2}\s*(" + _CODE + ")")
@@ -135,8 +140,27 @@ def _only_comments(path, before):
     return code is not None and code == receipts.compiled(_text(path))
 
 
+def rewritten(project, since):
+    """Files that differ from the last commit and were written after `since`, according to git."""
+    try:
+        listed = subprocess.run(["git", "-C", project, "ls-files", "-z", "-m", "-o", "--exclude-standard"],
+                                capture_output=True, stdin=subprocess.DEVNULL, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found = []
+    for name in listed.decode("utf-8", "replace").split("\0"):
+        try:
+            # data and pages are more often what a script produces than what the agent edits
+            if is_code(name) and not name.endswith((".json", ".html", ".css")) and os.stat(os.path.join(project, name)).st_mtime > since:
+                found.append(name)
+        except OSError:
+            pass  # deleted since
+    return found
+
+
 class Session:
     def __init__(self):
+        self.seen = time.time()  # the last event: what was written later is the next command's work
         self.command, self.verdict = None, "never"
         self.edited = {}        # files edited since the last check, in order, and their project
         self.active = False     # code was edited since the agent last handed back
@@ -144,6 +168,7 @@ class Session:
         self.told = False       # this situation was already reported
 
     def edit(self, path, before="", project=""):
+        self.seen = time.time()
         path = os.path.join(project, path)
         if is_code(path, project) and not _only_comments(path, before):
             self.edited[path] = project
@@ -171,6 +196,10 @@ class Session:
             self.active |= edits
         if after:
             self.edit(after, project=project)
+        elif not verdict and project and not _LAPSE.search(command) and _WRITER.search(command):
+            for path in rewritten(project, self.seen):
+                self.edit(path, project=project)
+        self.seen = time.time()
 
     def handed_back(self, message=""):
         """What to tell the agent when it stops, or None. Each situation is reported once."""

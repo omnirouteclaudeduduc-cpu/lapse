@@ -6,6 +6,7 @@
   d'allers-retours, donc moins de temps et de coût.
 - Il se tait si le projet n'a pas de test, si seuls des commentaires Python ont changé, ou si Claude
   signale déjà l'échec.
+- Dans un dépôt Git, il voit aussi les sources réécrites par un script lancé dans le terminal.
 - Les projets rangés sous `/var` ou `/tmp` sont suivis.
 - Modifier un commentaire Python ne périme plus un résultat.
 - Mode `python` : reste précis avec `numpy`, `pandas`, `psutil` et d'autres modules compilés.

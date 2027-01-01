@@ -1,5 +1,8 @@
 """Finding the test command of a project."""
 import json
+import os
+import subprocess
+import time
 
 import pytest
 
@@ -102,3 +105,25 @@ def test_an_agent_that_reports_the_failure_is_left_alone():
         if not speaks:  # the next request is watched as usual
             session.edit("/p/a.py")
             assert "Run it again" in session.handed_back("Restored.")
+
+
+def test_files_rewritten_by_a_script_are_found_with_git(tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@example.com", *args], cwd=tmp_path, check=True)
+
+    for name in ("a.py", "old.py", "test_a.py"):
+        (tmp_path / name).write_text("x = 1\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "a")
+    (tmp_path / "old.py").write_text("x = 2\n")  # before the session
+    os.utime(tmp_path / "old.py", (1, 1))
+    session, project = Session(), str(tmp_path)
+    session.seen = time.time() - 60
+    session.ran("python3 report.py", project=project)
+    assert not session.edited
+    session.seen = time.time() - 60
+    (tmp_path / "a.py").write_text("x = 2\n")
+    (tmp_path / "out.json").write_text("{}")
+    session.ran("python3 - <<'E'\nrewrite\nE", project=project)
+    assert list(session.edited) == [os.path.join(project, "a.py")] and "-m pytest" in session.hint()
