@@ -24,6 +24,13 @@ NPM = json.dumps({"scripts": {"test": "node --test"}})
     ({"package.json": "not json"}, "a.js", None),
     ({"go.mod": ""}, "pkg/a.go", "go test ./..."),
     ({"Cargo.toml": ""}, "src/a.rs", "cargo test"),
+    ({"package.json": '{"scripts": {"typecheck": "tsc"}}'}, "a.ts", "npm run typecheck"),
+    ({"pytest.ini": ""}, "data/case.json", "-m pytest -q"),
+    ({"pytest.ini": ""}, "a.css", None),
+    ({"Makefile": "all:\n\ntest: all\n"}, "src/a.c", "make test"),
+    ({"Makefile": "all:\n"}, "src/a.c", None),
+    ({"App.csproj": ""}, "src/a.cs", "dotnet test"),
+    ({"pom.xml": ""}, "src/A.java", "mvn -q test"),
 ])
 def test_command_comes_from_the_project(tmp_path, files, edited, expected):
     (tmp_path / ".git").mkdir()
@@ -46,7 +53,7 @@ def test_search_stops_at_the_repository(tmp_path):
 
 
 def test_the_agent_is_given_the_command(monkeypatch):
-    monkeypatch.setattr("lapse.watch.test_command", lambda path: ("/p", "go test ./..."))
+    monkeypatch.setattr("lapse.watch.test_command", lambda *path: ("/p", "go test ./..."))
     session = Session()
     session.edit("/p/a.go")
     session.edit("/p/b.go")
@@ -54,7 +61,8 @@ def test_the_agent_is_given_the_command(monkeypatch):
 
 
 def test_a_python_edit_that_only_touches_comments_needs_no_check(tmp_path, monkeypatch):
-    monkeypatch.setattr("lapse.watch.is_code", lambda path: True)  # it ignores temporary folders
+    monkeypatch.setattr("lapse.watch.is_code", lambda *path: True)  # it ignores temporary folders
+    (tmp_path / "pytest.ini").write_text("")
     file = tmp_path / "a.py"
     for after, speaks in (("x = 1  # one\n\n", False), ("# one\nx = 1\n", False), ("x = 2\n", True),
                           ("x = \n", True), ("'doc'\nx = 1\n", True)):
@@ -62,3 +70,12 @@ def test_a_python_edit_that_only_touches_comments_needs_no_check(tmp_path, monke
         session = Session()
         session.edit(str(file), "x = 1\n")
         assert bool(session.handed_back()) == speaks, after
+
+
+def test_nothing_is_asked_where_there_is_no_test(tmp_path):
+    session = Session()
+    session.edit("a.py", project=str(tmp_path))
+    assert session.handed_back() is None
+    (tmp_path / "test_a.py").write_text("")
+    session.edit("a.py", project=str(tmp_path))
+    assert "pytest" in session.handed_back()

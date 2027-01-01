@@ -60,10 +60,10 @@ def _hook(args):
     event = args.get("event", "Stop")
     if event != "Stop":
         if args.get("path"):
-            SESSION.edit(args["path"], args.get("before", ""))
+            SESSION.edit(args["path"], args.get("before", ""), args["project"])
         if args.get("command"):
             SESSION.ran(args["command"], args.get("output", ""), event == "PostToolUseFailure",
-                        args.get("background") == "true")
+                        args.get("background") == "true", args["project"])
         return "{}"
     if str(args.get("stop_hook_active", "")).lower() == "true":
         return "{}"  # already continued once: never trap the agent in a loop

@@ -27,9 +27,11 @@ _SHELL_EDIT = re.compile(r"\bsed\s+-i[^;&|\n]*?\s(" + _CODE + r")|(?<![\d&>])>{1
 _ELSEWHERE = re.compile(r"/tmp/|/var/|/private/|.*/\.(?:pi|claude)/|.*/AppData/Local/Temp/")
 
 
-def is_code(path):
-    path = path.replace("\\", "/")
-    return bool(re.fullmatch(_CODE, path.split("/")[-1])) and not _ELSEWHERE.match(path)
+def is_code(path, project=""):
+    """Is it a source, and of this project or at least not a scratch file?"""
+    path, project = path.replace("\\", "/"), project.replace("\\", "/")
+    ours = bool(project) and path.startswith(project.rstrip("/") + "/")
+    return bool(re.fullmatch(_CODE, path.split("/")[-1])) and (ours or not _ELSEWHERE.match(path))
 
 
 def shell(command, output, failed):
@@ -51,7 +53,8 @@ def _python_tests(folder):
     if not (os.path.exists(os.path.join(folder, "pytest.ini")) or mentions("pyproject.toml", "[tool.pytest")
             or mentions("setup.cfg", "[tool:pytest]") or mentions("tox.ini", "[pytest]")
             or glob.glob(os.path.join(glob.escape(folder), "test_*.py"))
-            or glob.glob(os.path.join(glob.escape(folder), "test*", "test_*.py"))):
+            or glob.glob(os.path.join(glob.escape(folder), "test", "test_*.py"))
+            or glob.glob(os.path.join(glob.escape(folder), "tests", "**", "test_*.py"), recursive=True)):
         return None
     if os.path.exists(os.path.join(folder, "uv.lock")):
         return "uv run pytest -q"
@@ -62,21 +65,32 @@ def _python_tests(folder):
 
 def _node_tests(folder):
     try:
-        script = json.loads(_text(os.path.join(folder, "package.json")))["scripts"]["test"]
-    except (ValueError, KeyError, TypeError):
+        scripts = json.loads(_text(os.path.join(folder, "package.json")))["scripts"]
+        # `npm init` writes a "test" that only says there is none.
+        name = next(n for n in ("test", "typecheck", "type-check", "check")
+                    if n in scripts and "no test specified" not in scripts[n])
+    except (ValueError, KeyError, TypeError, StopIteration):
         return None
-    if "no test specified" in script:  # what `npm init` writes
-        return None
-    locks = {"pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn", "bun.lock": "bun run", "bun.lockb": "bun run"}
-    return next((tool for lock, tool in locks.items() if os.path.exists(os.path.join(folder, lock))), "npm") + " test"
+    locks = {"pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn", "bun.lock": "bun", "bun.lockb": "bun"}
+    tool = next((tool for lock, tool in locks.items() if os.path.exists(os.path.join(folder, lock))), "npm")
+    return f"{tool} test" if name == "test" and tool != "bun" else f"{tool} run {name}"
+
+
+def _make_tests(folder):
+    return "make test" if re.search(r"^test\s*:", _text(os.path.join(folder, "Makefile")), re.M) else None
 
 
 def _when(marker, command):
-    return lambda folder: command if os.path.exists(os.path.join(folder, marker)) else None
+    return lambda folder: command if glob.glob(os.path.join(glob.escape(folder), marker)) else None
 
 
-_TESTS = {"py": _python_tests, "go": _when("go.mod", "go test ./..."), "rs": _when("Cargo.toml", "cargo test"),
-          **dict.fromkeys(("js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts", "vue", "svelte"), _node_tests)}
+_NODE, _JAVA = [_node_tests], [_when("gradlew", "./gradlew test"), _when("pom.xml", "mvn -q test")]
+_TESTS = {"py": [_python_tests], "go": [_when("go.mod", "go test ./...")], "rs": [_when("Cargo.toml", "cargo test")],
+          "java": _JAVA, "kt": _JAVA, "cs": [_when("*.sln", "dotnet test"), _when("*.csproj", "dotnet test")],
+          "c": [], "h": [], "cpp": [], "lua": [],
+          **dict.fromkeys(("js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts", "vue", "svelte"), _NODE)}
+# Data, configuration and templates can break any of them. Styles and shell scripts: no test covers them.
+_TESTS |= dict.fromkeys(("json", "toml", "yaml", "yml", "html"), [f for finders in _TESTS.values() for f in finders])
 
 
 def _text(path):
@@ -87,14 +101,24 @@ def _text(path):
         return ""
 
 
-def test_command(path):
+def _repository(folder):
+    while not os.path.exists(os.path.join(folder, ".git")):
+        if os.path.dirname(folder) == folder:
+            return None
+        folder = os.path.dirname(folder)
+    return folder
+
+
+def test_command(path, project=""):
     """(folder, command) that runs the tests covering a file, from its project's own files, or None."""
-    find, folder = _TESTS.get(path.rsplit(".", 1)[-1]), os.path.dirname(path)
-    while find and os.path.isabs(folder):
-        command = find(folder)
+    finders, folder = _TESTS.get(path.rsplit(".", 1)[-1]), os.path.dirname(path)
+    inside = project and path.startswith(os.path.join(project, ""))
+    top = _repository(folder) or (project if inside else folder)
+    while finders is not None and os.path.isabs(folder):
+        command = next(filter(None, (find(folder) for find in [*finders, _make_tests])), None)
         if command:
             return folder, command
-        if os.path.exists(os.path.join(folder, ".git")) or os.path.dirname(folder) == folder:
+        if folder == top or os.path.dirname(folder) == folder:
             break
         folder = os.path.dirname(folder)
     return None
@@ -111,13 +135,14 @@ def _only_comments(path, before):
 class Session:
     def __init__(self):
         self.command, self.verdict = None, "never"
-        self.edited = {}        # files edited since the last check, in order
+        self.edited = {}        # files edited since the last check, in order, and their project
         self.active = False     # code was edited since the agent last handed back
         self.told = False       # this situation was already reported
 
-    def edit(self, path, before=""):
-        if is_code(path) and not _only_comments(path, before):
-            self.edited[path] = None
+    def edit(self, path, before="", project=""):
+        path = os.path.join(project, path)
+        if is_code(path, project) and not _only_comments(path, before):
+            self.edited[path] = project
             self.active = True
 
     def checked(self, command, verdict):
@@ -125,7 +150,7 @@ class Session:
         self.edited.clear()
         self.told = False
 
-    def ran(self, command, output="", failed=False, background=False):
+    def ran(self, command, output="", failed=False, background=False, project=""):
         verdict, edits, after = shell(command, output, failed)
         if _LAPSE.search(command):
             self.checked(command, None)
@@ -133,7 +158,7 @@ class Session:
             self.checked(command, "started" if background else verdict)
             self.active |= edits
         if after:
-            self.edit(after)
+            self.edit(after, project=project)
 
     def handed_back(self):
         """What to tell the agent when it stops, or None. Each situation is reported once."""
@@ -148,11 +173,11 @@ class Session:
                     "or say plainly that it fails and why.")
         files = ", ".join(list(self.edited)[-5:])
         if self.verdict == "never":
-            found = dict(filter(None, map(test_command, self.edited)))
-            if found:
-                run = "; ".join(f"`{command}` in {folder}" for folder, command in found.items())
-                return f"code was edited ({files}) and no check has run in this session. Run {run}."
-            return (f"code was edited ({files}) and no test, build or lint has run in this session. "
-                    "Run the check of this project that covers it, if there is one.")
+            found = dict(filter(None, (test_command(path, project) for path, project in self.edited.items())))
+            if not found:  # measured: asking then costs a turn and improves nothing
+                self.told = False
+                return None
+            run = "; ".join(f"`{command}` in {folder}" for folder, command in found.items())
+            return f"code was edited ({files}) and no check has run in this session. Run {run}."
         return (f"code was edited ({files}) after the last check, which {self.verdict}: "
                 f"`{self.command[:300]}`. Run it again.")
