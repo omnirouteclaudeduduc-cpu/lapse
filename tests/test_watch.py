@@ -79,3 +79,13 @@ def test_nothing_is_asked_where_there_is_no_test(tmp_path):
     (tmp_path / "test_a.py").write_text("")
     session.edit("a.py", project=str(tmp_path))
     assert "pytest" in session.handed_back()
+
+
+def test_the_command_is_given_at_the_first_edit_only(tmp_path):
+    (tmp_path / "pytest.ini").write_text("")
+    session = Session()
+    hints = []
+    for name in ("README.md", "a.py", "b.py"):
+        session.edit(name, project=str(tmp_path))
+        hints.append(session.hint())
+    assert [bool(h) for h in hints] == [False, True, False] and "-m pytest -q" in hints[1]
