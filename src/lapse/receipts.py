@@ -148,7 +148,7 @@ def _observe(root, command, strict, ignore, **options):
         with open(stamp, "w"):
             pass
         started = os.stat(stamp).st_mtime_ns
-    obs = trace.run(command, root, strict, **options)
+    obs = trace.run(command, root, os.path.join(root, STORE, "pyc"), strict, **options)
     obs.reads |= _interpreters(obs.executed, root)
 
     unstable = ["used the network"] if obs.network else []
