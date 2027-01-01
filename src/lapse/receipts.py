@@ -20,6 +20,8 @@ else:
 STORE = ".lapse"
 IGNORED_NAMES = {"__pycache__", ".pytest_cache", STORE}
 IGNORED_TREES = ("/proc/", "/sys/", "/dev/")
+# Usage counters of Go and Cargo, and the Go build cache: named after the content it was built from.
+IGNORED_PARTS = ("/.config/go/telemetry/", "/.cache/go-build/", "/.cargo/.global-cache", "/.cargo/.package-cache")
 ENV_DEFAULTS = ("PATH", "PYTHONPATH", "VIRTUAL_ENV", "NODE_PATH", "LANG", "LC_ALL", "TZ")
 
 
@@ -93,6 +95,8 @@ def _env_state(names):
 
 def _relevant(path, root):
     if (path + os.sep).startswith(IGNORED_TREES) or IGNORED_NAMES & set(path.split(os.sep)):
+        return False
+    if any(part in path for part in IGNORED_PARTS):
         return False
     tmp = os.path.realpath(tempfile.gettempdir()) + os.sep
     return not path.startswith(tmp) or path.startswith(root + os.sep) or root.startswith(path)
