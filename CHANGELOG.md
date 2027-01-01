@@ -2,8 +2,13 @@
 
 ## Non publié
 
-- Mesure de la fréquence des résultats périmés sur des sessions d'agents publiques
-  (`bench/sessions.py`, `bench/turns.py`). Aucun changement de l'outil.
+- Le plugin repère seul les modifications de code et les vérifications lancées par Claude.
+- Le hook `Stop` ne bloque plus : il demande une fois à Claude de revérifier et de corriger.
+  `lapse check --hook` renvoie donc toujours 0, avec sa demande en JSON.
+- Mode `python` pour Windows et macOS : seul ce que Python a ouvert périme le résultat.
+- Mode `observe` nettement plus rapide.
+- Go : les compteurs d'usage ne rendent plus chaque résultat périmé.
+- Mesures : `bench/sessions.py`, `bench/turns.py`, `bench/replay.py`, `bench/effect.py`.
 
 ## 0.2.0 (31/12/2026)
 

@@ -58,12 +58,14 @@ Elle n'améliore ni la compréhension 3D ni le raisonnement d'un modèle.
 lapse run -- cmd
    │  strace -f  (appels fichiers, processus, listes de répertoires, connexions)
    ▼
+             (ailleurs : pytrace.py, événements d'audit de Python, ou photo du projet)
 trace.py     journal → {lus, sondés, listés, produits, consommés, exécutés, réseau}
    ▼
 receipts.py  empreintes SHA-256 → .lapse/receipts.json   (écriture atomique, verrou)
    ▼
 lapse check  recalcule les empreintes → PASS / FAIL / STALE + raisons
 cli.py       commandes, JSON, hook
+watch.py     suit les modifications et vérifications d'une session Claude Code (mcp.py)
 ```
 
 Décisions :
@@ -71,7 +73,7 @@ Décisions :
 - **`strace` plutôt qu'un traçage propre à un langage** : fonctionne avec tout programme.
 - **Écrire n'est pas dépendre**, sauf si l'ancien contenu a pu servir (ajout, lecture-écriture,
   fichier lu puis réécrit).
-- **Python sans cache de bytecode** : chaque source utilisée est alors ouverte, ce qui permet de
+- **Bytecode Python dans un cache à part** : chaque lecture y désigne une source, ce qui permet de
   ne pas dépendre du contenu des fichiers seulement sondés (sinon pytest rendrait tout le
   dépôt sensible).
 - **Dans le doute, `STALE`** : une relance coûte du temps, un faux `PASS` coûte la confiance.
@@ -106,8 +108,8 @@ Ce que cela dit :
 - **L'affirmation périmée est rare.** En usage réel, sur les 188 tours périmés, 12 messages semblent
   annoncer une réussite ; à la lecture, 3 portent vraiment sur le résultat périmé. L'agent autonome
   l'annonce plus volontiers (114 sessions sur 147), mais cela reste 0,2 % des sessions.
-- **`lapse` ne règle pas le cas « aucune vérification »**, plus fréquent que le résultat périmé :
-  sans résultat enregistré, le hook ne dit rien.
+- **« Aucune vérification » est plus fréquent que le résultat périmé.** La version 0.2.0 n'en disait
+  rien ; le plugin suit désormais les deux cas.
 
 À lire avec prudence :
 
@@ -115,10 +117,12 @@ Ce que cela dit :
 - Le classement repose sur des expressions régulières. Douze cas réels périmés relus : 9 justes,
   3 faux (fichiers hors du projet ou maquette) ; le filtre a été resserré ensuite. Le premier
   essai sur les sessions autonomes donnait 5 % à tort, à cause de scripts jetables.
+- Les expressions régulières sont depuis partagées avec le plugin (`src/lapse/watch.py`) et un peu
+  élargies (`py -m pytest`, `dotnet test`) : la mesure n'a pas été relancée avec elles.
 - Une vérification étroite (un seul test, le lint) compte comme une réussite.
 - Les sessions réelles viennent de quelques développeurs volontaires : la part varie de 0 à 36 %
   selon le projet. Ce n'est pas un échantillon représentatif.
-- L'effet du hook n'est **pas** mesuré.
+- L'effet du hook est mesuré à part, sur de petites sessions (`bench/effect.txt`).
 
 Travaux proches, lus en résumé seulement :
 [tests écrits par les agents](https://arxiv.org/abs/2602.07900),

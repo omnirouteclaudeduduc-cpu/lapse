@@ -192,15 +192,24 @@ Aucun projet n'utilise de base de données ni de service, et 20 changements seul
 **Effet sur Claude** (`bench/effect.py`) : six demandes sur un petit projet, dont la conséquence se
 trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
 
-@@EFFECT@@
+| Modèle | | Le code marche vraiment | Terminé sur une vérification réussie | Durée médiane | Coût moyen |
+|---|---|---|---|---|---|
+| Haiku, 30 sessions de chaque | sans `lapse` | 20 / 30 | 6 / 30 | 6 s | 0,0029 $ |
+| | avec | **30 / 30** | 29 / 30 | 9 s | 0,0042 $ |
+| Sonnet, 18 sessions de chaque | sans `lapse` | 15 / 18 | 6 / 18 | 10 s | 0,046 $ |
+| | avec | **18 / 18** | 18 / 18 | 13 s | 0,059 $ |
+
+À lire avec prudence : les demandes ont été choisies par l'auteur pour avoir une conséquence cachée
+qu'un test existant révèle. C'est le cas favorable à `lapse` ; sans test qui couvre le changement, il
+n'apporte que du temps et du coût en plus. Le détail par demande est dans `bench/effect.txt`.
 
 Coût observé (secondes, sous Linux) :
 
 | Cas | Sans | 1re fois sous `lapse` | Ensuite | Version 0.2.0 |
 |---|---|---|---|---|
 | Mini-projet (1 test) | 0,28 | | 0,57 | 1,61 |
-| click, 589 tests | 0,88 | 2,07 | 1,71 | @@OLD@@ |
-| itsdangerous, 296 tests | 0,71 | 2,01 | 1,06 | @@OLD2@@ |
+| click, 589 tests | 0,88 | 2,07 | 1,71 | 6,37 |
+| itsdangerous, 296 tests | 0,71 | 2,01 | 1,06 | 3,01 |
 
 `lapse check` prend environ 0,04 s. Le gain vient du filtrage des appels système dans le noyau
 (`strace --seccomp-bpf`) et du bytecode Python gardé dans `.lapse/pyc`.
