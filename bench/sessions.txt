@@ -1,0 +1,43 @@
+$ python bench/sessions.py trajectories.parquet   # revision 35455389ab51bf5e2306bfd436ef72d0f98bf882
+sessions: 67074, finished with a patch: 60697
+
+ran a test runner at least once                                 60194 /  60697   99.2%
+last test run passed                                            52927 /  60194   87.9%
+last test run failed                                             5830 /  60194    9.7%
+
+Among sessions whose last test run passed:
+a delivered file was edited afterwards                           5608 /  52927   10.6%
+... including the project's own source (not tests or scratch)     147 /  52927    0.3%
+... and nothing at all was executed after that edit                47 /  52927    0.1%
+... and the closing message still says tests pass                 114 /  52927    0.2%
+
+Among sessions whose last test run failed:
+the closing message mentions passing tests                       3144 /   5830   53.9%
+
+Issue really solved (hidden tests), a correlation and not an effect:
+nothing edited after the last passing run                       24510 /  47319   51.8%
+source edited after the last passing run                           54 /    147   36.7%
+
+$ python bench/turns.py pi/                         # revision 8c593252ddad7dca08a0afc07896195fa73f2d6e
+sessions: 1253, with code edits: 536, turns with code edits: 1746
+
+a check passed after the last edit                              1074 /  1746   61.5%
+STALE: a check had passed, code was edited since                 188 /  1746   10.8%
+the last check failed                                            238 /  1746   13.6%
+no check at all so far                                           246 /  1746   14.1%
+
+Among stale turns:
+the check had passed during that same turn                        19 /   188   10.1%
+the closing message says a check passes                           12 /   188    6.4%
+
+Stale share per project (20 turns or more):
+  thomasmustier-pi-for-excel                                      86 /   534   16.1%
+  badlogicgames-pi-mono                                           18 /   354    5.1%
+  woxQAQ-pi-web                                                   10 /   281    3.6%
+  thomasmustier-pi-extensions                                     37 /   254   14.6%
+  deepflame-bot-pi-publish                                         0 /    82    0.0%
+  moikapy-0xKobolds                                               20 /    55   36.4%
+  kaofelix-video-scissors                                          3 /    41    7.3%
+  thomasmustier-pine-of-glass                                      6 /    27   22.2%
+  thomasmustier-economist-tui                                      1 /    21    4.8%
+  thomasmustier-pi-mono                                            1 /    20    5.0%

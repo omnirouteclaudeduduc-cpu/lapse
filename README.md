@@ -23,7 +23,14 @@ STALE  addition works
 ## Le problème
 
 Un agent de code lance les tests, modifie encore un fichier, puis annonce « les tests
-passent ». La phrase était vraie ; elle ne l'est plus forcément. Les parades courantes :
+passent ». La phrase était vraie ; elle ne l'est plus forcément.
+
+**À quelle fréquence ?** Mesuré sur des sessions publiques ([détails](docs/ANALYSE.md#6-le-problème-est-il-fréquent-)) :
+sur de vraies sessions avec un développeur, l'agent rend la main avec une vérification périmée dans
+environ **un tour sur dix** parmi ceux qui modifient du code, presque toujours **sans prétendre
+pour autant que les tests passent**. Quand la consigne impose de retester à la fin, cela tombe à 0,3 %.
+
+Les parades courantes :
 
 | Approche | Défaut |
 |---|---|

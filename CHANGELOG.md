@@ -1,5 +1,10 @@
 # Journal des versions
 
+## Non publié
+
+- Mesure de la fréquence des résultats périmés sur des sessions d'agents publiques
+  (`bench/sessions.py`, `bench/turns.py`). Aucun changement de l'outil.
+
 ## 0.2.0 (31/12/2026)
 
 - Plugin Claude (outils, skill, hook `Stop`) et extension Claude Desktop (`.mcpb`).
