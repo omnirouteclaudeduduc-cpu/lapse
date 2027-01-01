@@ -19,6 +19,7 @@ def _install(log_path):
     here = os.path.dirname(os.path.abspath(__file__))
     log = os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
     seen = set()
+    announced = []  # subprocess.Popen, just before the CreateProcess it makes on Windows
     prefixes = tuple(os.path.normcase(os.path.realpath(p)) for p in (sys.base_prefix, sys.base_exec_prefix))
 
     def note(kind, path=""):
@@ -84,14 +85,20 @@ def _install(log_path):
                 note("X", args[0])
             elif event == "ctypes.dlopen" and args[0] and os.path.dirname(os.fsdecode(args[0])):
                 note("X", args[0])
-            elif event in ("subprocess.Popen", "_winapi.CreateProcess"):
+            elif event == "subprocess.Popen":
+                announced.append(event)
                 argv = args[1]
                 if isinstance(argv, (str, bytes)):  # Windows passes one command line
                     line = os.fsdecode(argv).lstrip()
                     quoted = line.startswith('"')
                     first, _, rest = line[quoted:].partition('"' if quoted else " ")
                     argv = [first, *rest.split()]
-                spawned(args[0] or argv[0], argv, event == "subprocess.Popen")
+                spawned(args[0] or argv[0], argv, True)
+            elif event == "_winapi.CreateProcess":  # its arguments are not readable from here
+                if announced:
+                    announced.clear()
+                else:  # multiprocessing; anything but Python will be missed by the count
+                    os.write(log, b"P \n")
             elif event in ("os.exec", "os.posix_spawn"):
                 spawned(args[0], args[1], False)  # subprocess may announce both
             elif event in ("os.system", "os.startfile", "os.spawn"):

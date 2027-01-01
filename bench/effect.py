@@ -56,7 +56,9 @@ TASKS = {
     "In shop/config.py, make Config a frozen dataclass.":
         "assert load({'rate': 0.5}).rate == 0.5",
 }
-ALLOWED = "Edit,Write,Read,Glob,Grep,Bash(python3 -m pytest:*),Bash(pytest:*),Bash(ls:*),Bash(grep:*),Bash(cat:*)"
+ALLOWED = ("Edit,Write,Read,Glob,Grep,Bash(python3 -m pytest:*),Bash(python -m pytest:*),"
+           "Bash(pytest:*),Bash(ls:*),Bash(grep:*),Bash(cat:*),"
+           "mcp__plugin_lapse_lapse__lapse_run,mcp__plugin_lapse_lapse__lapse_check")
 
 
 def session(request, hidden, plugin, model):

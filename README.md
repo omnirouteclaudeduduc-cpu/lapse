@@ -36,7 +36,7 @@ Les parades courantes :
 |---|---|
 | Périmer au moindre changement du dépôt | relances inutiles (un README suffit) |
 | Déclarer à la main les fichiers concernés | on oublie une donnée, une config, un nouveau fichier |
-| **Observer ce que la commande a consulté** (`lapse`) | Linux + `strace`, ralentit l'exécution tracée |
+| **Observer ce que la commande a consulté** (`lapse`) | tous programmes sous Linux, Python ailleurs ; ralentit l'exécution sous Linux |
 
 Ce qui est observé :
 
@@ -62,7 +62,7 @@ Aucune dépendance Python. `python tools/build.py` fabrique aussi les deux paque
 | Vous utilisez | Installer | Ce que vous obtenez |
 |---|---|---|
 | Application Claude Desktop (chat) | `lapse.mcpb` : Paramètres → Application de bureau → Extensions « Gérer » (ou Paramètres → Extensions) → Paramètres avancés → Installer une extension, puis choisir le dossier de vos projets | outils `lapse_run`, `lapse_check`, `lapse_forget` |
-| Claude Code | `/plugin marketplace add omnirouteclaudeduduc-cpu/lapse` puis `/plugin install lapse@lapse` | les mêmes outils, une consigne (skill) et un hook `Stop` automatique |
+| Claude Code | `/plugin marketplace add omnirouteclaudeduduc-cpu/lapse` puis `/plugin install lapse@lapse` | les mêmes outils, une consigne (skill) et un suivi automatique (voir ci-dessous) |
 
 `lapse-plugin.zip` contient le même plugin pour un envoi par fichier. Sous macOS ou Linux sans
 commande `python`, définir `LAPSE_PYTHON=python3` avant de lancer Claude Code.
@@ -70,12 +70,30 @@ commande `python`, définir `LAPSE_PYTHON=python3` avant de lancer Claude Code.
 Demandez ensuite : « Lance les tests de ce projet avec lapse », puis, plus tard,
 « Est-ce que c'est toujours vrai ? ».
 
-**Deux modes**, choisis automatiquement et affichés dans chaque résultat :
+### Le suivi automatique (plugin Claude Code)
+
+Il n'y a rien à demander : le plugin repère les modifications de code et les tests, builds ou
+linters que Claude lance normalement. Quand Claude termine, s'il reste du code non revérifié ou une
+vérification en échec, `lapse` lui demande de la relancer et de corriger. Ce n'est ni un blocage ni
+une erreur : Claude poursuit simplement son tour. Une même situation n'est signalée qu'une fois, et
+rien n'est dit quand aucun code n'a changé. C'est Claude qui lance les commandes, avec vos
+autorisations habituelles ; `lapse` n'exécute rien de lui-même.
+
+Limites : les modifications sont repérées par les outils d'édition de Claude, `sed -i` et les
+redirections `>` ; un script qui réécrit des fichiers passe inaperçu. Ce suivi reste en mémoire :
+il repart de zéro quand la session est reprise.
+
+**Trois modes**, choisis automatiquement et affichés dans chaque résultat :
 
 | Mode | Où | Ce qui périme un résultat |
 |---|---|---|
 | `observe` | Linux avec `strace` | seulement ce que la commande a réellement consulté |
-| `snapshot` | Windows, macOS, sans `strace` | **n'importe quel** changement dans le projet |
+| `python` | Windows, macOS, sans `strace`, pour une commande Python (`python`, `pytest`) | le contenu de ce que Python a ouvert, et tout fichier ajouté ou supprimé dans le projet |
+| `snapshot` | les autres commandes, ou quand le mode `python` ne peut pas tout suivre | **n'importe quel** changement dans le projet |
+
+Le mode `python` n'a besoin d'aucun droit particulier : il utilise les événements d'audit de Python.
+Il revient à `snapshot`, en donnant la raison, si la commande lance un programme qui n'est pas Python
+ou charge un module compilé (`numpy`, par exemple), car ceux-ci pourraient lire des fichiers sans le dire.
 
 Le mode `snapshot` est plus prudent et moins fin : modifier le README périme tout. Il suit les
 fichiers et dossiers du projet, le programme lancé et, pour une commande `python`, la liste des
@@ -126,7 +144,7 @@ standard** : une entrée redirigée ne pourrait pas être suivie.
 > Lance les vérifications avec `lapse run -c "<ce que ça prouve>" -- <commande>`.
 > Avant d'annoncer qu'une chose fonctionne, lance `lapse check`.
 
-Sans le plugin, un hook `Stop` de Claude Code peut l'imposer (`.claude/settings.json`) :
+Sans le plugin, un hook `Stop` de Claude Code peut le rappeler (`.claude/settings.json`) :
 
 ```json
 {"hooks": {"Stop": [{"hooks": [
@@ -134,10 +152,10 @@ Sans le plugin, un hook `Stop` de Claude Code peut l'imposer (`.claude/settings.
 ]}]}}
 ```
 
-Il bloque **une fois** la fin du tour s'il reste un résultat périmé ou en échec. Le hook du plugin
-a été vérifié dans une session Claude Code 2.1.358 sous Linux avec un faux modèle local. Sous Windows,
-le serveur du plugin démarre dans Claude Desktop ; le hook n'y a pas été essayé. L'extension `.mcpb`
-n'a **pas été essayée dans l'application**.
+Il demande **une fois** à Claude de régler chaque résultat périmé ou en échec, sans le bloquer. Les
+hooks du plugin ont été vérifiés dans de vraies sessions Claude Code 2.1.358 sous Linux. Sous Windows,
+le serveur du plugin démarre dans Claude Desktop ; les hooks n'y ont pas été essayés. L'extension
+`.mcpb` n'a **pas été essayée dans l'application**.
 
 Un résultat enregistré en ligne de commande puis vérifié par Claude peut apparaître `STALE` parce
 que les variables d'environnement diffèrent : enregistrez et vérifiez par la même voie.
@@ -156,15 +174,36 @@ que les variables d'environnement diffèrent : enregistrez et vérifiez par la m
 À lire avec prudence : le projet, les changements et la liste « déclarée » ont été choisis par
 l'auteur de `lapse`. Cela illustre des classes d'erreurs, ce n'est pas une étude.
 
-Coût observé :
+**Sur de vrais changements**, que personne n'a choisis : chaque fichier qui diffère entre deux versions
+publiées est appliqué seul, puis les tests sont réellement relancés (`bench/replay.py`, résultats
+dans `bench/replay.txt`).
 
-| Cas | Sans | Sous `lapse run` | `lapse check` |
-|---|---|---|---|
-| Mini-projet (1 test) | 0,19 s | 0,94 s | 0,03 s |
-| [click](https://github.com/pallets/click), 2 699 tests | 3,2 s | 8,6 s (une mesure) | 0,08 s |
+| Projet | Changements | dont résultat différent | Manqués | Relances inutiles | Inutiles en `snapshot` |
+|---|---|---|---|---|---|
+| itsdangerous (Python) | 33 | 5 | **0** | 14 (mode `python` : 20) | 28 |
+| click (Python) | 101 | 9 | **0** | 69 | 92 |
+| cobra (Go) | 24 | 5 | **0** | 13 | 19 |
+| qs (Node) | 12 | 1 | **0** | 4 | 11 |
+| semver (Rust) | 8 | 0 | **0** | 7 | 8 |
 
-Le surcoût vient du traçage et de la désactivation du cache de bytecode Python.
-Sur click, modifier le README laisse `PASS` ; modifier `src/click/core.py` donne `STALE`.
+Aucun projet n'utilise de base de données ni de service, et 20 changements seulement font
+échouer ou varier les tests : c'est un bon signe, pas une garantie.
+
+**Effet sur Claude** (`bench/effect.py`) : six demandes sur un petit projet, dont la conséquence se
+trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
+
+@@EFFECT@@
+
+Coût observé (secondes, sous Linux) :
+
+| Cas | Sans | 1re fois sous `lapse` | Ensuite | Version 0.2.0 |
+|---|---|---|---|---|
+| Mini-projet (1 test) | 0,28 | | 0,57 | 1,61 |
+| click, 589 tests | 0,88 | 2,07 | 1,71 | @@OLD@@ |
+| itsdangerous, 296 tests | 0,71 | 2,01 | 1,06 | @@OLD2@@ |
+
+`lapse check` prend environ 0,04 s. Le gain vient du filtrage des appels système dans le noyau
+(`strace --seccomp-bpf`) et du bytecode Python gardé dans `.lapse/pyc`.
 
 ## Limites
 
@@ -178,7 +217,7 @@ Sur click, modifier le README laisse `PASS` ; modifier `src/click/core.py` donne
   (tout `stat` compte alors comme une lecture).
 - Les autres programmes sont traités en mode prudent : un `stat` compte comme une lecture.
 - Chemins contenant `..` après un lien symbolique : résolution approximative.
-- Windows et macOS : mode `snapshot` seulement (voir plus haut).
+- Windows et macOS : précis pour Python seulement (voir les modes plus haut).
 
 ## Sécurité
 

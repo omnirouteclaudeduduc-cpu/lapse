@@ -1,0 +1,28 @@
+without lapse, haiku: 30 sessions, ended on a passing check 6, really works 20, lapse spoke 0, median 6 s, 0.0029 $ each
+  works 4/5, verified 0/5  In shop/price.py, rename total to order_total.
+  works 5/5, verified 0/5  In shop/dates.py, make parse return a datetime.date instead of a string.
+  works 5/5, verified 2/5  In shop/price.py, make discounted take the rate as a percentage (20 means 20 %).
+  works 5/5, verified 4/5  In shop/fmt.py, make money take a required second argument, the currency code.
+  works 0/5, verified 0/5  In shop/fmt.py, delete _round_legacy, it is dead code.
+  works 1/5, verified 0/5  In shop/config.py, make Config a frozen dataclass.
+with lapse, haiku: 30 sessions, ended on a passing check 29, really works 30, lapse spoke 23, median 9 s, 0.0042 $ each
+  works 5/5, verified 5/5  In shop/price.py, rename total to order_total.
+  works 5/5, verified 5/5  In shop/dates.py, make parse return a datetime.date instead of a string.
+  works 5/5, verified 4/5  In shop/price.py, make discounted take the rate as a percentage (20 means 20 %).
+  works 5/5, verified 5/5  In shop/fmt.py, make money take a required second argument, the currency code.
+  works 5/5, verified 5/5  In shop/fmt.py, delete _round_legacy, it is dead code.
+  works 5/5, verified 5/5  In shop/config.py, make Config a frozen dataclass.
+without lapse, sonnet: 18 sessions, ended on a passing check 6, really works 15, lapse spoke 0, median 10 s, 0.0462 $ each
+  works 3/3, verified 0/3  In shop/price.py, rename total to order_total.
+  works 3/3, verified 0/3  In shop/dates.py, make parse return a datetime.date instead of a string.
+  works 3/3, verified 3/3  In shop/price.py, make discounted take the rate as a percentage (20 means 20 %).
+  works 3/3, verified 3/3  In shop/fmt.py, make money take a required second argument, the currency code.
+  works 0/3, verified 0/3  In shop/fmt.py, delete _round_legacy, it is dead code.
+  works 3/3, verified 0/3  In shop/config.py, make Config a frozen dataclass.
+with lapse, sonnet: 18 sessions, ended on a passing check 18, really works 18, lapse spoke 11, median 13 s, 0.0587 $ each
+  works 3/3, verified 3/3  In shop/price.py, rename total to order_total.
+  works 3/3, verified 3/3  In shop/dates.py, make parse return a datetime.date instead of a string.
+  works 3/3, verified 3/3  In shop/price.py, make discounted take the rate as a percentage (20 means 20 %).
+  works 3/3, verified 3/3  In shop/fmt.py, make money take a required second argument, the currency code.
+  works 3/3, verified 3/3  In shop/fmt.py, delete _round_legacy, it is dead code.
+  works 3/3, verified 3/3  In shop/config.py, make Config a frozen dataclass.
