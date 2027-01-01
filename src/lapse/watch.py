@@ -11,7 +11,9 @@ import time
 
 from . import receipts
 
-_START = r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+|timeout\s+\S+\s+)*"
+_START = (r"(?:^|[;&|(\n]|\b(?:if|then|do)\s)\s*(?:\w+=\S*\s+|timeout\s+\S+\s+|(?:ba|z)?sh\s+-l?c\s+[\"']"
+          r"|(?:uv|poetry|pipenv|pdm|hatch|rye|conda)\s+run\s+(?:--?\w[\w-]*[ =]\S+\s+){0,5}"
+          r"|docker[\s-]compose\s+(?:run|exec)\s+(?:-\S+\s+){0,5}\S+\s+){0,5}")
 # Tests, builds, linters and type checkers: any of them counts, in the agent's favour.
 CHECK = re.compile(
     _START + r"(?:(?:npm|pnpm|yarn|bun)\s+(?:(?:-C|--filter|--prefix|-w|--workspace)[ =]\S+\s+|-\w+\s+){0,9}(?:run\s+|exec\s+)?"
@@ -21,7 +23,13 @@ CHECK = re.compile(
     r"|(?:uv\s+run\s+)?(?:\S*[/\\])?(?:python[\d.]*|py)(?:\.exe)?\s+(?:-[\d.]+\s+)?-m\s+(?:pytest|unittest|py_compile|mypy)\b|uv\s+run\s+(?:pytest|ruff|mypy)\b"
     r"|cargo\s+(?:\+\S+\s+)?(?:test|check|build|clippy)\b|go\s+(?:test|build|vet)\b|deno\s+(?:test|check|lint)\b"
     r"|dotnet\s+(?:test|build)\b"
-    r"|(?:\./)?(?:mvnw?|gradlew?)\s+[^;&|\n]*(?:test|compile|build|verify|check|package)|make\s+[^;&|\n]*(?:test|check|lint|build)\w*)")
+    r"|(?:\./)?(?:mvnw?|gradlew?)\s+[^;&|\n]*(?:test|compile|build|verify|check|package)|make\s+[^;&|\n]*(?:test|check|lint|build)\w*"
+    r"|(?:[.\w-]*[/\\])*(?:mvnw?|gradlew?)(?:\.(?:bat|cmd))?\s+[^;&|\n]*(?:test|compile|build|verify|check|package)"
+    r"|(?:\"[^\"\n]*python[\d.]*(?:\.exe)?\"|coverage\s+run)\s+-m\s+(?:pytest|unittest|mypy)\b|npm\s+t\b"
+    r"|(?:\S*[/\\])?(?:python[\d.]*|py|(?:ba)?sh|php|ruby|node)(?:\.exe)?\s+(?:\S*[/\\])?(?:manage\.py\s+test\b|(?:run_?)?(?:tests?|checks?)(?:_\w+)?\.\w+|phpunit)"
+    r"|(?:\S*/)?(?:run[_-]?)?tests?\.(?:sh|ps1|bat|cmd)\b|(?:\S*[/\\])?(?:tox|nox|phpunit|rspec|ctest)\b"
+    r"|bundle\s+exec\s+(?:rspec|rake)\b|(?:hatch|composer|rake|mix|swift|flutter|dart|just|task)\s+(?:run\s+)?\S*test\S*"
+    r"|cargo\s+nextest\b|cmake\s+--build\b)")
 BROKEN = re.compile(r"\b[1-9]\d* (?:failed|errors?)\b|^(?:#|ℹ) fail [1-9]|error TS\d+|npm error|ELIFECYCLE|(?:Command exited with|Exit) code [1-9]", re.M)
 # Says that it fails now; "I fixed the failing test" or "no longer fails" does not count.
 _ADMITS = re.compile(r"(?i)(?<!longer )\bfails\b|\b(?:still|now|is|are) fail|\b[1-9]\d* failed\b"

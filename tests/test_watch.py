@@ -127,3 +127,62 @@ def test_files_rewritten_by_a_script_are_found_with_git(tmp_path):
     (tmp_path / "out.json").write_text("{}")
     session.ran("python3 - <<'E'\nrewrite\nE", project=project)
     assert list(session.edited) == [os.path.join(project, "a.py")] and "-m pytest" in session.hint()
+
+
+CHECKS = """py -3 -m pytest
+& .\\.venv\\Scripts\\python.exe -m pytest
+"C:\\Program Files\\Python\\python.exe" -m pytest
+python manage.py test
+tox
+nox -s tests
+hatch test
+poetry run pytest
+uv run --extra dev pytest
+npm t
+just test
+.\\gradlew.bat test
+mvn.cmd test
+cargo nextest run
+./vendor/bin/phpunit
+bundle exec rspec
+ctest --test-dir build
+cmake --build build
+coverage run -m pytest
+sh run_tests.sh
+./run_tests.sh
+python tests/test_a.py
+python run_tests.py
+bash -c "pytest -q"
+docker compose run --rm web pytest
+if pytest; then echo ok; fi
+cd x && pytest | tail -5""".splitlines()
+OTHERS = """git commit -m "run pytest"
+echo pytest
+cat pytest.ini
+pip install pytest tox
+cat tests/test_a.py
+ls tests
+python latest.py
+python contest.py
+python testing_notes.py
+vim run_tests.sh
+npm install
+git add tox.ini
+just deploy""".splitlines()
+
+
+@pytest.mark.parametrize("command", CHECKS)
+def test_recognized_as_a_check(command):
+    assert watch.shell(command, "", False)[0] == "passed"
+
+
+@pytest.mark.parametrize("command", OTHERS)
+def test_not_a_check(command):
+    assert watch.shell(command, "", False)[0] is None
+
+
+def test_long_commands_are_read_quickly():
+    started = time.time()
+    for text in ("uv run --a b " * 3000, "a/" * 20000, "python " + "a/" * 20000, "gradlew " * 5000, "a=b " * 10000):
+        watch.shell(text, "", False)
+    assert time.time() - started < 2
