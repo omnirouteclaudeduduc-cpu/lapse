@@ -2,6 +2,9 @@
 
 Kept in memory: the MCP server lives as long as the session, and nothing is written to the project.
 """
+import glob
+import json
+import os
 import re
 
 _START = r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+|timeout\s+\S+\s+)*"
@@ -35,6 +38,64 @@ def shell(command, output, failed):
     after = [path for at, path in edits if not ran or at > ran[-1]]
     verdict = ("failed" if failed or BROKEN.search(output) else "passed") if ran else None
     return verdict, bool(edits), after[-1] if after else None
+
+
+def _python_tests(folder):
+    def mentions(name, text):
+        return text in _text(os.path.join(folder, name))
+
+    if os.path.basename(folder) in ("tests", "test"):
+        return None  # imports usually work from its parent
+    if not (os.path.exists(os.path.join(folder, "pytest.ini")) or mentions("pyproject.toml", "[tool.pytest")
+            or mentions("setup.cfg", "[tool:pytest]") or mentions("tox.ini", "[pytest]")
+            or glob.glob(os.path.join(glob.escape(folder), "test_*.py"))
+            or glob.glob(os.path.join(glob.escape(folder), "test*", "test_*.py"))):
+        return None
+    if os.path.exists(os.path.join(folder, "uv.lock")):
+        return "uv run pytest -q"
+    inside = ".venv\\Scripts\\python.exe" if os.name == "nt" else ".venv/bin/python"
+    python = inside if os.path.exists(os.path.join(folder, inside)) else "python" if os.name == "nt" else "python3"
+    return f"{python} -m pytest -q"
+
+
+def _node_tests(folder):
+    try:
+        script = json.loads(_text(os.path.join(folder, "package.json")))["scripts"]["test"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if "no test specified" in script:  # what `npm init` writes
+        return None
+    locks = {"pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn", "bun.lock": "bun run", "bun.lockb": "bun run"}
+    return next((tool for lock, tool in locks.items() if os.path.exists(os.path.join(folder, lock))), "npm") + " test"
+
+
+def _when(marker, command):
+    return lambda folder: command if os.path.exists(os.path.join(folder, marker)) else None
+
+
+_TESTS = {"py": _python_tests, "go": _when("go.mod", "go test ./..."), "rs": _when("Cargo.toml", "cargo test"),
+          **dict.fromkeys(("js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts", "vue", "svelte"), _node_tests)}
+
+
+def _text(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    except OSError:
+        return ""
+
+
+def test_command(path):
+    """(folder, command) that runs the tests covering a file, from its project's own files, or None."""
+    find, folder = _TESTS.get(path.rsplit(".", 1)[-1]), os.path.dirname(path)
+    while find and os.path.isabs(folder):
+        command = find(folder)
+        if command:
+            return folder, command
+        if os.path.exists(os.path.join(folder, ".git")) or os.path.dirname(folder) == folder:
+            break
+        folder = os.path.dirname(folder)
+    return None
 
 
 class Session:
@@ -77,6 +138,10 @@ class Session:
                     "or say plainly that it fails and why.")
         files = ", ".join(list(self.edited)[-5:])
         if self.verdict == "never":
+            found = dict(filter(None, map(test_command, self.edited)))
+            if found:
+                run = "; ".join(f"`{command}` in {folder}" for folder, command in found.items())
+                return f"code was edited ({files}) and no check has run in this session. Run {run}."
             return (f"code was edited ({files}) and no test, build or lint has run in this session. "
                     "Run the check of this project that covers it, if there is one.")
         return (f"code was edited ({files}) after the last check, which {self.verdict}: "

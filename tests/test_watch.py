@@ -1,0 +1,53 @@
+"""Finding the test command of a project."""
+import json
+
+import pytest
+
+from lapse import watch
+from lapse.watch import Session
+
+find = watch.test_command  # under its own name pytest would collect it
+NPM = json.dumps({"scripts": {"test": "node --test"}})
+
+
+@pytest.mark.parametrize("files, edited, expected", [
+    ({"pytest.ini": ""}, "src/a.py", "-m pytest -q"),
+    ({"pyproject.toml": "[tool.pytest.ini_options]"}, "a.py", "-m pytest -q"),
+    ({"pyproject.toml": "[tool.pytest.ini_options]", "uv.lock": ""}, "a.py", "uv run pytest -q"),
+    ({"pyproject.toml": "[project]"}, "a.py", None),
+    ({"test_a.py": ""}, "a.py", "-m pytest -q"),
+    ({"tests/test_a.py": ""}, "tests/test_a.py", "-m pytest -q"),
+    ({"package.json": NPM}, "src/a.ts", "npm test"),
+    ({"package.json": NPM, "pnpm-lock.yaml": ""}, "a.js", "pnpm test"),
+    ({"package.json": NPM}, "a.py", None),
+    ({"package.json": '{"scripts": {"test": "echo \\"Error: no test specified\\" && exit 1"}}'}, "a.js", None),
+    ({"package.json": "not json"}, "a.js", None),
+    ({"go.mod": ""}, "pkg/a.go", "go test ./..."),
+    ({"Cargo.toml": ""}, "src/a.rs", "cargo test"),
+])
+def test_command_comes_from_the_project(tmp_path, files, edited, expected):
+    (tmp_path / ".git").mkdir()
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(text)
+    path = str(tmp_path.joinpath(*edited.split("/")))
+    found = find(path)
+    if expected is None:
+        assert found is None
+    else:
+        assert found[0] == str(tmp_path) and found[1].endswith(expected)
+
+
+def test_search_stops_at_the_repository(tmp_path):
+    (tmp_path / "go.mod").write_text("")
+    (tmp_path / "repo" / ".git").mkdir(parents=True)
+    assert find(str(tmp_path / "repo" / "a.go")) is None
+    assert find("relative.go") is None
+
+
+def test_the_agent_is_given_the_command(monkeypatch):
+    monkeypatch.setattr("lapse.watch.test_command", lambda path: ("/p", "go test ./..."))
+    session = Session()
+    session.edit("/p/a.go")
+    session.edit("/p/b.go")
+    assert session.handed_back().count("`go test ./...` in /p") == 1
