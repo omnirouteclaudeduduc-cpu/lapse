@@ -30,7 +30,12 @@ CHECK = re.compile(
     r"|(?:\S*/)?(?:run[_-]?)?tests?\.(?:sh|ps1|bat|cmd)\b|(?:\S*[/\\])?(?:tox|nox|phpunit|rspec|ctest)\b"
     r"|bundle\s+exec\s+(?:rspec|rake)\b|(?:hatch|composer|rake|mix|swift|flutter|dart|just|task)\s+(?:run\s+)?\S*test\S*"
     r"|cargo\s+nextest\b|cmake\s+--build\b)")
-BROKEN = re.compile(r"\b[1-9]\d* (?:failed|errors?)\b|^(?:#|ℹ) fail [1-9]|error TS\d+|npm error|ELIFECYCLE|(?:Command exited with|Exit) code [1-9]", re.M)
+# Read in the output, because `pytest | tail` succeeds whatever the tests did.
+BROKEN = re.compile(
+    r"\b[1-9]\d* (?:tests? )?(?:failed|failing|(?:previous )?errors?)\b|\b(?:tests?|examples?)\b.{0,80}, (?:with )?[1-9]\d* failures?\b"
+    r"|^(?:#|ℹ) fail [1-9]|^ *[1-9]\d* fail$|^ *--- FAIL: |^FAIL(?:\t|$)|^FAILED\b|^(?:FAILURES|ERRORS)!$|^not ok \d"
+    r"|test result: FAILED|BUILD FAIL(?:ED|URE)|\bFailed!|\b(?:Failures|Errors|Failed): +[1-9]|: FAIL code \d|Some tests failed"
+    r"|^make(?:\[\d+\])?: \*\*\* |error TS\d+|npm error|ELIFECYCLE|(?:Command exited with|Exit) code [1-9]", re.M)
 # Says that it fails now; "I fixed the failing test" or "no longer fails" does not count.
 _ADMITS = re.compile(r"(?i)(?<!longer )\bfails\b|\b(?:still|now|is|are) fail|\b[1-9]\d* failed\b"
                      r"|\béchoue(?:nt)?\b(?! plus)|\ben échec\b")

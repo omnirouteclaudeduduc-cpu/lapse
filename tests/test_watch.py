@@ -186,3 +186,67 @@ def test_long_commands_are_read_quickly():
     for text in ("uv run --a b " * 3000, "a/" * 20000, "python " + "a/" * 20000, "gradlew " * 5000, "a=b " * 10000):
         watch.shell(text, "", False)
     assert time.time() - started < 2
+
+
+# What each tool prints when it fails, then when it passes.
+FAILING = [
+    '1 failed, 3 passed in 0.1s',
+    'ERROR tests/test_a.py\n1 error in 0.1s',
+    '!!!! Interrupted: 1 error during collection !!!!',
+    'Ran 3 tests in 0.1s\n\nFAILED (failures=1)',
+    'FAILED (errors=2)',
+    '--- FAIL: TestX (0.00s)\nFAIL\nFAIL\texample.com/x\t0.003s',
+    'FAIL\texample.com/x [build failed]',
+    'test result: FAILED. 3 passed; 1 failed; 0 ignored',
+    'error: could not compile `x` (lib) due to 1 previous error',
+    'Tests:       1 failed, 3 passed, 4 total',
+    ' Tests  1 failed | 3 passed (4)',
+    '  3 passing (5ms)\n  1 failing',
+    '# fail 1',
+    'not ok 1 - adds',
+    '5 examples, 1 failure',
+    'FAILURES!\nTests: 5, Assertions: 6, Failures: 1.',
+    'ERRORS!\nTests: 5, Errors: 1',
+    'BUILD FAILED in 3s',
+    '[INFO] BUILD FAILURE',
+    'Failed!  - Failed:     1, Passed:     3',
+    'a.ts(1,2): error TS2322: x',
+    'Found 2 errors in 1 file',
+    'Found 3 errors.',
+    '75% tests passed, 1 tests failed out of 4',
+    '✖ 3 problems (2 errors, 1 warning)',
+    'make: *** [Makefile:3: test] Error 1',
+    '  py311: FAIL code 1 (0.5 seconds)',
+    ' 3 pass\n 1 fail\n',
+    'FAILED | 3 passed | 1 failed (5ms)',
+    '  1 failed\n  3 passed',
+    'Executed 4 tests, with 1 failure (0 unexpected)',
+    '5 tests, 1 failure',
+    'FAILED (failures=1)',
+    '00:01 +3 -1: Some tests failed.',
+]
+PASSING = [
+    '5 passed in 0.1s',
+    '3 passed, 1 xfailed',
+    'test result: ok. 4 passed; 0 failed',
+    '4 passing',
+    '5 examples, 0 failures',
+    ' 4 pass\n 0 fail',
+    'Passed!  - Failed:     0, Passed:     4',
+    'Tests run: 4, Failures: 0, Errors: 0\n[INFO] BUILD SUCCESS',
+    'tests/test_a.py::test_FAILED_state PASSED\n1 passed',
+    '# fail 0\n# pass 3',
+    'ok  \texample.com/x\t0.003s',
+    '✖ 3 problems (0 errors, 3 warnings)',
+    'Executed 4 tests, with 0 failures (0 unexpected)',
+    'OK (5 tests, 6 assertions)',
+    'handles BUILD output ok',
+    'ok 1 - not ok is handled',
+    'stderr | reports "FAILED" state\n Tests  4 passed (4)',
+    '10 passed, 0 errors',
+]
+
+
+def test_a_failure_hidden_by_a_pipe_is_read_in_the_output():
+    assert [o for o in FAILING if watch.shell("pytest | tail", o, False)[0] != "failed"] == []
+    assert [o for o in PASSING if watch.shell("pytest | tail", o, False)[0] != "passed"] == []
