@@ -137,6 +137,7 @@ class Session:
         self.command, self.verdict = None, "never"
         self.edited = {}        # files edited since the last check, in order, and their project
         self.active = False     # code was edited since the agent last handed back
+        self.hinted = False     # the test command was already given
         self.told = False       # this situation was already reported
 
     def edit(self, path, before="", project=""):
@@ -144,6 +145,14 @@ class Session:
         if is_code(path, project) and not _only_comments(path, before):
             self.edited[path] = project
             self.active = True
+
+    def hint(self):
+        """At the first edit, the test command: run before the end, it saves a turn."""
+        found = None if self.hinted or not self.edited else test_command(*list(self.edited.items())[-1])
+        if not found:
+            return None
+        self.hinted = True
+        return f"lapse: once your edits are done, run `{found[1]}` in {found[0]} before you answer."
 
     def checked(self, command, verdict):
         self.command, self.verdict = command, verdict

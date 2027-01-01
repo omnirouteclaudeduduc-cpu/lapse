@@ -61,6 +61,9 @@ def _hook(args):
     if event != "Stop":
         if args.get("path"):
             SESSION.edit(args["path"], args.get("before", ""), args["project"])
+            hint = SESSION.hint()
+            if hint:
+                return json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": hint}})
         if args.get("command"):
             SESSION.ran(args["command"], args.get("output", ""), event == "PostToolUseFailure",
                         args.get("background") == "true", args["project"])
