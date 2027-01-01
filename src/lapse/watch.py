@@ -111,6 +111,25 @@ _TESTS = {"py": [_python_tests], "go": [_when("go.mod", "go test ./...")], "rs":
 _TESTS |= dict.fromkeys(("json", "toml", "yaml", "yml", "html"), [f for finders in _TESTS.values() for f in finders])
 
 
+_LANGUAGE = {**dict.fromkeys(("js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts", "vue", "svelte"), "js"),
+             "py": "py", "go": "go", "rs": "rs", "java": "java", "kt": "java", "cs": "cs"}
+_RUNS = {"py": r"python|pytest|\bpy\b|tox|nox|ruff|mypy|coverage|hatch|poetry|uv run",
+         "js": r"npm|npx|yarn|\bbunx?\b|\bnode\b|deno|\btsc\b|tsgo|jest|vitest|eslint|biome|playwright",
+         "go": r"\bgo\s", "rs": r"\bcargo\b", "java": r"gradle|mvn", "cs": r"\bdotnet\b"}
+
+
+def _language(path):
+    return _LANGUAGE.get(path.rsplit(".", 1)[-1])
+
+
+def _covers(command, path):
+    """Can this check say anything about this file? Yes unless it clearly runs other languages only."""
+    # shortcut: two packages in one language count as one, until sessions show that matters
+    ran = {name for name, pattern in _RUNS.items() if re.search(pattern, command)}
+    language = _language(path)
+    return not ran or language is None or language in ran
+
+
 def _text(path):
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
@@ -174,7 +193,7 @@ class Session:
         self.command, self.verdict = None, "never"
         self.edited = {}        # files edited since the last check, in order, and their project
         self.active = False     # code was edited since the agent last handed back
-        self.hinted = False     # the test command was already given
+        self.hinted = set()     # languages and test commands already given
         self.told = False       # this situation was already reported
 
     def edit(self, path, before="", project=""):
@@ -185,16 +204,21 @@ class Session:
             self.active = True
 
     def hint(self):
-        """At the first edit, the test command: run before the end, it saves a turn."""
-        found = None if self.hinted or not self.edited else test_command(*list(self.edited.items())[-1])
-        if not found:
+        """At the first edit in a language, its test command: run before the end, it saves a turn."""
+        path, project = list(self.edited.items())[-1] if self.edited else ("", "")
+        language = _language(path)
+        if not path or language in self.hinted:
             return None
-        self.hinted = True
+        found = test_command(path, project)
+        if not found or found in self.hinted:
+            return None
+        self.hinted |= {found, language} - {None}
         return f"lapse: once your edits are done, run `{found[1]}` in {found[0]} before you answer."
 
     def checked(self, command, verdict):
         self.command, self.verdict = command, verdict
-        self.edited.clear()
+        self.edited = {path: project for path, project in self.edited.items()
+                       if not _covers(command, path) and test_command(path, project)}
         self.told = False
 
     def ran(self, command, output="", failed=False, background=False, project=""):
@@ -223,12 +247,15 @@ class Session:
             return (f"the last check failed: `{self.command[:300]}`. Fix the cause and run it again, "
                     "or say plainly that it fails and why.")
         files = ", ".join(list(self.edited)[-5:])
-        if self.verdict == "never":
-            found = dict(filter(None, (test_command(path, project) for path, project in self.edited.items())))
-            if not found:  # measured: asking then costs a turn and improves nothing
-                self.told = False
-                return None
+        apart = {path: project for path, project in self.edited.items()
+                 if self.verdict == "never" or not _covers(self.command, path)}
+        found = dict(filter(None, (test_command(path, project) for path, project in apart.items())))
+        if found:
             run = "; ".join(f"`{command}` in {folder}" for folder, command in found.items())
-            return f"code was edited ({files}) and no check has run in this session. Run {run}."
+            failed = f" The last check also failed: `{self.command[:300]}`." if self.verdict == "failed" else ""
+            return f"code was edited ({files}) and its tests have not run since. Run {run}.{failed}"
+        if self.verdict == "never":  # measured: asking then costs a turn and improves nothing
+            self.told = False
+            return None
         return (f"code was edited ({files}) after the last check, which {self.verdict}: "
                 f"`{self.command[:300]}`. Run it again.")

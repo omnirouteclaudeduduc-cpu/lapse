@@ -10,6 +10,8 @@
   Windows, `docker compose run`, `python run_tests.py`, PHP, Ruby, CMake…
 - Un échec masqué par `| tail` est reconnu pour une vingtaine d'outils de plus (`unittest`, Go, Rust,
   Gradle, Maven, .NET, PHP, Ruby…) ; il passait pour une réussite.
+- Dans un projet à plusieurs langages, un test ne valide que les langages qu'il couvre, et Claude reçoit
+  la commande de chacun.
 - Les projets rangés sous `/var` ou `/tmp` sont suivis.
 - Modifier un commentaire Python ne périme plus un résultat.
 - Mode `python` : reste précis avec `numpy`, `pandas`, `psutil` et d'autres modules compilés.

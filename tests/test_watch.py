@@ -237,3 +237,24 @@ PASSING = [
 def test_a_failure_hidden_by_a_pipe_is_read_in_the_output():
     assert [o for o in FAILING if watch.shell("pytest | tail", o, False)[0] != "failed"] == []
     assert [o for o in PASSING if watch.shell("pytest | tail", o, False)[0] != "passed"] == []
+
+
+def test_a_check_only_settles_the_languages_it_runs(tmp_path):
+    for folder, name in (("api", "pytest.ini"), ("web", "package.json")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / name).write_text(NPM)
+    project, session = str(tmp_path), Session()
+    session.edit("api/a.py", project=project)
+    assert "pytest" in session.hint()
+    session.edit("web/a.js", project=project)
+    assert "npm test" in session.hint()
+    session.edit("web/b.ts", project=project)
+    assert session.hint() is None
+    session.ran("cd api && python3 -m pytest -q", project=project)
+    told = session.handed_back()
+    assert "npm test" in told and "-m pytest" not in told and "a.py" not in told
+    session.ran("npm --prefix web test", project=project)
+    session.edit("web/a.js", project=project)
+    session.edit("api/a.py", project=project)
+    session.ran("make test", project=project)  # may run anything
+    assert session.handed_back() is None

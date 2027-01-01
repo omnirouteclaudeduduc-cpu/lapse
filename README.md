@@ -75,7 +75,7 @@ Demandez ensuite : « Lance les tests de ce projet avec lapse », puis, plus tar
 Il n'y a rien à demander : le plugin repère les modifications de code et les tests, builds ou
 linters que Claude lance normalement.
 
-1. À la première modification, il donne à Claude la commande de test du projet (Python, Node, Go,
+1. À la première modification dans un langage, il donne à Claude la commande de test du projet (Python, Node, Go,
    Rust, Java, .NET ou `make test`), à lancer avant de répondre.
 2. Quand Claude termine, s'il reste du code non revérifié ou une vérification en échec,
    `lapse` lui demande de régler ce point. Ce n'est ni un blocage ni une erreur : Claude
@@ -212,6 +212,9 @@ trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
 
 Sur un petit projet JavaScript du même genre (`bench/effect_js.py`), les tests sont verts à la fin dans 24 sessions
 sur 24 avec Haiku (18 sans `lapse`) et 6 sur 6 avec Sonnet (5 sans).
+
+Sur un projet qui mêle Python et JavaScript (`bench/effect_mixed.py`), toutes les suites de tests sont vertes à la fin
+dans 18 sessions sur 18 avec Haiku (9 sans `lapse`) et 6 sur 6 avec Sonnet (4 sans).
 
 Quand les modifications passent par un script du terminal au lieu des outils d'édition, les tests sont
 verts à la fin dans 46 sessions sur 48 avec Haiku (34 sans `lapse`) et 12 sur 12 avec Sonnet (10 sans).
