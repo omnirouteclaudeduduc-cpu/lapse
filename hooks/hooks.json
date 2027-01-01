@@ -11,7 +11,8 @@
       "input": {
        "project": "${cwd}",
        "event": "PostToolUse",
-       "path": "${tool_input.file_path}"
+       "path": "${tool_input.file_path}",
+       "before": "${tool_response.originalFile}"
       }
      }
     ]
@@ -62,7 +63,8 @@
       "input": {
        "project": "${cwd}",
        "event": "Stop",
-       "stop_hook_active": "${stop_hook_active}"
+       "stop_hook_active": "${stop_hook_active}",
+       "message": "${last_assistant_message}"
       }
      }
     ]

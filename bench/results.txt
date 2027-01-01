@@ -4,7 +4,7 @@ edit docs                    same     expired     kept        kept
 edit module never imported   same     expired     kept        kept       
 new note file at root        same     expired     kept        expired    
 touch a source file          same     kept        kept        kept       
-comment in a source file     same     expired     expired     expired    
+comment in a source file     same     expired     expired     kept       
 break imported module        BREAKS   expired     expired     expired    
 change test data             BREAKS   expired     kept        expired    
 delete test data             BREAKS   expired     kept        expired    
@@ -15,6 +15,6 @@ change pytest config         BREAKS   expired     kept        expired
 
 whole-tree  missed regressions: 0   needless re-runs: 5
 declared    missed regressions: 6   needless re-runs: 1
-lapse       missed regressions: 0   needless re-runs: 2
+lapse       missed regressions: 0   needless re-runs: 1
 
-median seconds  bare=0.350  traced=0.670  check=0.044
+median seconds  bare=0.274  traced=0.540  check=0.035

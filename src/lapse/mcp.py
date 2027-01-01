@@ -31,7 +31,7 @@ TOOLS = [
     {"name": "lapse_hook", "description": "Used by the plugin's hooks. Prefer lapse_check.",
      "inputSchema": {"type": "object", "required": ["project"], "properties": {
          name: {"type": "string"} for name in (
-             "project", "event", "path", "command", "output", "background", "stop_hook_active")}}},
+             "project", "event", "path", "before", "command", "output", "background", "message", "stop_hook_active")}}},
     {"name": "lapse_forget", "description": "Drop a recorded claim.",
      "inputSchema": {"type": "object", "required": ["project", "claim"], "properties": {
          "project": _PROJECT, "claim": {"type": "string"}}}},
@@ -60,15 +60,18 @@ def _hook(args):
     event = args.get("event", "Stop")
     if event != "Stop":
         if args.get("path"):
-            SESSION.edit(args["path"])
+            SESSION.edit(args["path"], args.get("before", ""), args["project"])
         if args.get("command"):
             SESSION.ran(args["command"], args.get("output", ""), event == "PostToolUseFailure",
-                        args.get("background") == "true")
+                        args.get("background") == "true", args["project"])
+        hint = SESSION.hint()
+        if hint:
+            return json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": hint}})
         return "{}"
     if str(args.get("stop_hook_active", "")).lower() == "true":
         return "{}"  # already continued once: never trap the agent in a loop
     root = _project(args["project"])
-    told = SESSION.handed_back()
+    told = SESSION.handed_back(args.get("message", ""))
     problems = [told] if told else []
     while not os.path.exists(os.path.join(root, receipts.STORE, "receipts.json")):
         if os.path.dirname(root) == root:  # Claude may have cd'ed into a subfolder

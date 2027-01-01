@@ -51,7 +51,7 @@ def test_unrelated_edit_and_touch_keep_the_result(project):
 @pytest.mark.parametrize("name", ["helper.py", "override.cfg"])
 def test_editing_a_source_or_creating_a_probed_file_expires_it(project, name):
     record(project)
-    put(project, name, "# change\n")
+    put(project, name, "x = 1\n")
     assert state(project) == "STALE"
 
 
@@ -91,7 +91,7 @@ def test_cli_check_hook_rerun_and_forget(project, capsys, monkeypatch):
     base = ["--root", project]
     assert main([*base, "run", "-c", "c", "--", sys.executable, "app.py"]) == 0
     assert main([*base, "check"]) == 0
-    put(project, "helper.py", "# change\n")
+    put(project, "helper.py", "x = 1\n")
     put(project, "new.txt", "x")
     capsys.readouterr()
     assert main([*base, "check"]) == 1
@@ -120,7 +120,7 @@ def test_results_stay_exact_once_bytecode_is_cached(project):
             handle.write(f"def double(x): return x {text}\n")
         receipt = receipts.record(project, [sys.executable, "app.py"], "c")
         assert receipts.status(receipt, project)[0] == expected
-    put(project, "helper.py", "# x\n")
+    put(project, "helper.py", "x = 1\n")
     assert receipts.status(receipt, project)[0] == "STALE"
 
 
@@ -128,3 +128,27 @@ def test_bytecode_maps_back_to_its_source():
     for name in ("m.cpython-313.pyc", "m.cpython-313-pytest-8.3.4.pyc", "m.cpython-314t.opt-1.pyc"):
         assert trace.source_of("/c/p/" + name, "/c") == "/p/m.py"
     assert trace.source_of("/other/m.cpython-313.pyc", "/c") is None
+
+
+def test_a_comment_expires_only_what_read_it(project):
+    put(project, "text.py", "from helper import double\nimport inspect\ninspect.getsource(double)\n")
+    for _ in range(2):  # compiled, then read from the kept bytecode
+        receipt = receipts.record(project, [sys.executable, "app.py"], "c")
+        put(project, "helper.py", "\n# note\n")
+        assert receipts.status(receipt, project)[0] == "PASS"
+    put(project, "helper.py", '"""A string is code."""\ndef other(): return 1\n')
+    assert receipts.status(receipt, project)[0] == "STALE"
+    receipt = receipts.record(project, [sys.executable, "app.py"], "c")
+    put(project, "app.py", "# the script itself is read as text\n")
+    assert receipts.status(receipt, project)[0] == "STALE"
+    receipt = receipts.record(project, [sys.executable, "text.py"], "c")
+    put(project, "helper.py", "# note\n")
+    assert receipts.status(receipt, project)[0] == "STALE"
+
+
+def test_an_input_rewritten_as_it_was_is_certified_the_second_time(project):
+    command = [sys.executable, "-c", "t = open('README.md').read(); open('README.md', 'w').write(t)"]
+    states = [receipts.status(receipts.record(project, command, "c"), project)[0] for _ in range(2)]
+    assert states == ["STALE", "PASS"]
+    command[-1] = command[-1].replace("write(t)", "write(t + 'x')")
+    assert receipts.status(receipts.record(project, command, "c"), project)[0] == "STALE"

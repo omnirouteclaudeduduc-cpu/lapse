@@ -86,11 +86,12 @@ STOP = {"event": "Stop"}
 
 
 def test_hook_follows_edits_and_checks_by_itself(tmp_path):
+    (tmp_path / "pytest.ini").write_text("")
     told = session(tmp_path, STOP, edit("src/a.py"), STOP, STOP, edit("src/b.py"), STOP,
                    sh("pytest -q", "3 passed"), STOP, edit("README.md"), STOP,
                    edit("C:\\p\\a.ts"), STOP, edit("src/a.py"), STOP)
     assert [bool(t) for t in told] == [False, True, False, False, False, False, True, False]
-    assert "no test" in told[1] and "pytest -q" in told[6]
+    assert "-m pytest -q" in told[1] and "pytest -q" in told[6]
     assert not (tmp_path / ".lapse").exists()
 
 

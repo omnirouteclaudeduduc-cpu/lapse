@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 0.4.0 (02/01/2027)
+
+- Le plugin donne à Claude la commande de test du projet dès la première modification : moins
+  d'allers-retours, donc moins de temps et de coût.
+- Il se tait si le projet n'a pas de test, si seuls des commentaires Python ont changé, ou si Claude
+  signale déjà l'échec.
+- Dans un dépôt Git, il voit aussi les sources réécrites par un script lancé dans le terminal.
+- Il reconnaît bien plus de commandes de test : Django, `tox`, `nox`, `poetry run`, Gradle et Maven sous
+  Windows, `docker compose run`, `python run_tests.py`, PHP, Ruby, CMake…
+- Les projets rangés sous `/var` ou `/tmp` sont suivis.
+- Modifier un commentaire Python ne périme plus un résultat.
+- Mode `python` : reste précis avec `numpy`, `pandas`, `psutil` et d'autres modules compilés.
+- Mode `observe` : un test qui réécrit un fichier à l'identique est certifié à la seconde exécution.
+
 ## 0.3.0 (01/01/2027)
 
 - Le plugin repère seul les modifications de code et les vérifications lancées par Claude.

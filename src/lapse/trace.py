@@ -1,5 +1,6 @@
 """Run a command under strace and turn the syscall log into dependency sets."""
 import codecs
+import collections
 import contextlib
 import functools
 import os
@@ -56,6 +57,7 @@ class TraceError(RuntimeError):
 @dataclass
 class Observation:
     reads: set = field(default_factory=set)     # paths whose content influenced the run
+    imported: set = field(default_factory=set)  # those of them that Python only compiled
     probes: set = field(default_factory=set)    # paths where only existence/type mattered
     listings: set = field(default_factory=set)  # directories whose entry names were read
     outputs: set = field(default_factory=set)   # paths the command itself produced
@@ -91,6 +93,8 @@ def parse(lines, start_cwd, strict=False, pycache=None):
     stats = []             # (image, path): classified once every image is known
     missing_first = set()  # first seen as "does not exist"
     seen_ok = set()        # first seen as existing
+    opened = collections.Counter()    # times a Python source was opened
+    compiled = collections.Counter()  # times its bytecode was written: each explains one opening
 
     def read(path, ok):
         if path in obs.outputs:
@@ -165,9 +169,11 @@ def parse(lines, start_cwd, strict=False, pycache=None):
                 if source:  # reading our bytecode is reading its source
                     if ok:
                         read(source, True)
+                        opened[source] += 0
                         image.python |= bool(_PY_BOOT.search(source))
                     continue
                 read(paths[0], ok)
+                opened[paths[0]] += ok
                 if ok and _PY_BOOT.search(paths[0]):
                     image.python = True
                 if ok and paths[0].endswith(".pyc"):
@@ -176,6 +182,8 @@ def parse(lines, start_cwd, strict=False, pycache=None):
             if "EEXIST" in ret:
                 read(paths[-1], True)
             if ok:
+                if name.startswith("rename"):
+                    compiled[source_of(paths[-1], pycache)] += 1
                 if name.startswith(("rename", "link")):
                     read(paths[0], True)
                 if name.startswith(("rename", "unlink", "rmdir")) and paths[0] in seen_ok:
@@ -197,6 +205,7 @@ def parse(lines, start_cwd, strict=False, pycache=None):
             continue
         (obs.probes if image.stat_is_shallow and not strict else obs.reads).add(path)
     obs.probes -= obs.reads
+    obs.imported = only_imported(opened, compiled)
     return obs
 
 
@@ -228,6 +237,11 @@ def cached_environment(pycache):
     env = {**os.environ, "PYTHONPYCACHEPREFIX": pycache}
     env.pop("PYTHONDONTWRITEBYTECODE", None)
     return env
+
+
+def only_imported(opened, compiled):
+    """Python sources whose text nobody read: every opening ended in writing bytecode."""
+    return {path for path, times in opened.items() if path.endswith(".py") and times <= compiled[path]}
 
 
 def drop_doubtful(pycache, sources):

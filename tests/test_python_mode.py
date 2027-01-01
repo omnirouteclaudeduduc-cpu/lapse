@@ -29,7 +29,7 @@ def record(root, *args, **options):
     return receipts.record(root, [sys.executable, *(args or ["app.py"])], "c", **options)
 
 
-def put(root, name, text="# x\n", mode="a"):
+def put(root, name, text="x = 1\n", mode="a"):
     with open(os.path.join(root, name), mode) as handle:
         handle.write(text)
 
@@ -47,7 +47,7 @@ def test_only_what_was_read_expires(project, command):
         put(project, name)
         assert state(project) == "PASS", name
     for name in ("helper.py", "data.txt", "override.cfg", "conftest.py"):
-        put(project, name, " ")
+        put(project, name, "y = 0\n")
         assert state(project) == "STALE", name
         shutil.copyfile(os.path.join(project, name), os.path.join(project, name) + ".off")
         os.remove(os.path.join(project, name))
@@ -116,3 +116,42 @@ def test_an_existing_sitecustomize_still_runs(project, monkeypatch):
     assert receipt["exit_code"] == 0 and receipt["backend"] == "python"
     put(project, "site/sitecustomize.py")
     assert state(project) == "STALE"
+
+
+def test_a_comment_expires_only_what_read_it(project):
+    put(project, "text.py", "from helper import double\nimport inspect\ninspect.getsource(double)\n")
+    for _ in range(2):  # compiled, then read from the kept bytecode
+        receipt = receipts.record(project, [sys.executable, "app.py"], "c")
+        put(project, "helper.py", "\n# note\n")
+        assert receipts.status(receipt, project)[0] == "PASS"
+    put(project, "helper.py", '"""A string is code."""\ndef other(): return 1\n')
+    assert receipts.status(receipt, project)[0] == "STALE"
+    receipt = receipts.record(project, [sys.executable, "app.py"], "c")
+    put(project, "app.py", "# the script itself is read as text\n")
+    assert receipts.status(receipt, project)[0] == "STALE"
+    receipt = receipts.record(project, [sys.executable, "text.py"], "c")
+    put(project, "helper.py", "# note\n")
+    assert receipts.status(receipt, project)[0] == "STALE"
+
+
+def test_unknown_compiled_packages_fall_back(project, monkeypatch):
+    """A package that may open files on its own is not trusted; a known one is."""
+    import _socket
+    source = getattr(_socket, "__file__", None)
+    if not source:
+        pytest.skip("this Python has _socket built in")
+    for package, expected in (("unknown", "snapshot"), ("yaml", "python")):
+        folder = os.path.join(project, "site-packages", package)
+        os.makedirs(folder)
+        target = shutil.copy(source, folder)
+        code = (f"import importlib.util as u, sys; sys.modules.pop('_socket', None)\n"
+                f"s = u.spec_from_file_location('_socket', {target!r}); u.module_from_spec(s)")
+        receipt = record(project, "-c", code)
+        assert (receipt["exit_code"], receipt["backend"]) == (0, expected), receipt["imprecise"]
+
+
+def test_a_module_the_command_writes_and_deletes_is_not_an_input(project):
+    receipt = record(project, "-c", "import os, sys, tempfile\n"
+                     "with tempfile.TemporaryDirectory() as t:\n"
+                     "    open(os.path.join(t, 'made.py'), 'w').close(); sys.path.insert(0, t); import made\n")
+    assert receipt["backend"] == "python", receipt["imprecise"]
