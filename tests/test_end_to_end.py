@@ -96,9 +96,10 @@ def test_cli_check_hook_rerun_and_forget(project, capsys, monkeypatch):
     capsys.readouterr()
     assert main([*base, "check"]) == 1
     assert project not in capsys.readouterr().out  # paths are shown relative to the project
-    for payload, expected in (("{}", 2), ('{"stop_hook_active": true}', 0)):
+    for payload, told in (('{"stop_hook_active": true}', False), ("{}", True), ("{}", False)):
         monkeypatch.setattr("sys.stdin", io.StringIO(payload))
-        assert main([*base, "check", "--hook"]) == expected
+        assert main([*base, "check", "--hook"]) == 0  # it never blocks
+        assert ("STALE c" in capsys.readouterr().out) == told
     capsys.readouterr()
     assert main([*base, "check", "--rerun", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["c"]["status"] == "PASS"

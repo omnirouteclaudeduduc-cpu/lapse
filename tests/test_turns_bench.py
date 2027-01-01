@@ -2,7 +2,9 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "bench"))
-from turns import _CHECK, turns  # noqa: E402
+from turns import turns  # noqa: E402
+
+from lapse.watch import CHECK as _CHECK  # noqa: E402
 
 USER = [{"role": "user", "content": "go"}]
 DONE = [{"role": "assistant", "content": [{"type": "text", "text": "All tests pass."}]}]

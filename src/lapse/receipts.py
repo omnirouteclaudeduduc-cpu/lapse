@@ -247,6 +247,34 @@ def record(root, command, claim, extra_env=(), strict=False, ignore=(), **option
     return receipt
 
 
+def untold(root):
+    """Results that no longer hold and that the agent has not been told about yet."""
+    with _locked(root):
+        receipts, bad = load(root), {}
+        for claim, receipt in receipts.items():
+            state, why = status(receipt, root)
+            if state != "PASS" and not receipt.get("told"):
+                bad[claim] = (state, why)
+            receipt["told"] = state != "PASS"  # recording the claim again forgets it too
+        _save(root, receipts)
+    return bad
+
+
+def follow_up(problems):
+    """Stop hook answer. Not an error: the agent simply continues and settles the matter."""
+    if not problems:
+        return "{}"
+    text = ("lapse: before you finish, settle this without asking, unless the user said not to run "
+            "checks. If a check then fails, fix the cause and run it again. If you cannot, say what "
+            "is unverified.\n- " + "\n- ".join(problems))
+    return json.dumps({"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": text}})
+
+
+def describe(bad, receipts):
+    return [f"{state} {claim}: {'; '.join(why[:3]) or 'the command failed'}. Record it again with "
+            f"lapse: {' '.join(receipts[claim]['command'])}" for claim, (state, why) in bad.items()]
+
+
 def rerun_stale(root, **options):
     for claim, receipt in load(root).items():
         if reasons(receipt, root):

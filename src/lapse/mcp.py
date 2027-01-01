@@ -4,8 +4,9 @@ import os
 import sys
 import tempfile
 
-from . import __version__, receipts, trace
+from . import __version__, receipts, trace, watch
 
+SESSION = watch.Session()
 _PROJECT = {"type": "string", "description": "Absolute path of the project folder"}
 TOOLS = [
     {"name": "lapse_run",
@@ -27,9 +28,10 @@ TOOLS = [
                     "saying that something works. To refresh a STALE one, call lapse_run again "
                     "with its command, so the user sees what is executed.",
      "inputSchema": {"type": "object", "required": ["project"], "properties": {"project": _PROJECT}}},
-    {"name": "lapse_hook", "description": "Used by the plugin's Stop hook. Prefer lapse_check.",
+    {"name": "lapse_hook", "description": "Used by the plugin's hooks. Prefer lapse_check.",
      "inputSchema": {"type": "object", "required": ["project"], "properties": {
-         "project": _PROJECT, "stop_hook_active": {"type": "string"}}}},
+         name: {"type": "string"} for name in (
+             "project", "event", "path", "command", "output", "background", "stop_hook_active")}}},
     {"name": "lapse_forget", "description": "Drop a recorded claim.",
      "inputSchema": {"type": "object", "required": ["project", "claim"], "properties": {
          "project": _PROJECT, "claim": {"type": "string"}}}},
@@ -53,29 +55,31 @@ def _tail(log):
     return log.read()[-4000:].decode("utf-8", "replace")
 
 
-def _stop_verdict(args):
-    """Stop hook answer: block while a recorded result no longer holds."""
-    if str(args.get("stop_hook_active", "")).lower() == "true":
+def _hook(args):
+    """Note what the agent edits and checks; when it stops, tell it once what no longer holds."""
+    event = args.get("event", "Stop")
+    if event != "Stop":
+        if args.get("path"):
+            SESSION.edit(args["path"])
+        if args.get("command"):
+            SESSION.ran(args["command"], args.get("output", ""), event == "PostToolUseFailure",
+                        args.get("background") == "true")
         return "{}"
+    if str(args.get("stop_hook_active", "")).lower() == "true":
+        return "{}"  # already continued once: never trap the agent in a loop
     root = _project(args["project"])
+    told = SESSION.handed_back()
+    problems = [told] if told else []
     while not os.path.exists(os.path.join(root, receipts.STORE, "receipts.json")):
         if os.path.dirname(root) == root:  # Claude may have cd'ed into a subfolder
-            return "{}"
+            return receipts.follow_up(problems)
         root = os.path.dirname(root)
-    bad = []
-    for claim, receipt in receipts.load(root).items():
-        state, why = receipts.status(receipt, root)
-        if state != "PASS":
-            bad.append(f"{state} {claim}: {'; '.join(why[:3])}")
-    if not bad:
-        return "{}"
-    return json.dumps({"decision": "block", "reason": "lapse: these results no longer hold, run "
-                       "them again or say they are unverified:\n" + "\n".join(bad)})
+    return receipts.follow_up(problems + receipts.describe(receipts.untold(root), receipts.load(root)))
 
 
 def call(name, args):
     if name == "lapse_hook":
-        return _stop_verdict(args)
+        return _hook(args)
     root = _project(args["project"])
     if name == "lapse_forget":
         return "forgotten" if receipts.forget(root, args["claim"]) else "no such claim"
@@ -87,6 +91,7 @@ def call(name, args):
             receipt = receipts.record(root, command, claim, args.get("env", []),
                                       args.get("strict", False), args.get("ignore", []), **options)
             state, why = receipts.status(receipt, root)
+            SESSION.checked(" ".join(command), None)  # its receipt says more than the edits do
             return json.dumps({"claim": claim, "status": state, "mode": receipt["backend"],
                                "exit_code": receipt["exit_code"], "reasons": why[:10],
                                "output_tail": _tail(log)}, ensure_ascii=False, indent=1)

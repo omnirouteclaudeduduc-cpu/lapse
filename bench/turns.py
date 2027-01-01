@@ -13,25 +13,11 @@ import os
 import re
 import sys
 
-_START = r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+|timeout\s+\S+\s+)*"
-# Tests, builds, linters and type checkers: any of them counts, in the agent's favour.
-_CHECK = re.compile(
-    _START + r"(?:(?:npm|pnpm|yarn|bun)\s+(?:(?:-C|--filter|--prefix|-w|--workspace)[ =]\S+\s+|-\w+\s+)*(?:run\s+|exec\s+)?"
-    r"(?:-\w+\s+)*(?:[\w:-]*(?:test|check|lint|build|types?|vitest|tsc|verify)[\w:-]*)"
-    r"|(?:npx|bunx)\s+(?:-\S+\s+)*(?:tsx\s+(?:\S+\s+)*?--test|\S*vitest\S*|tsx\s+\S*vitest\S*|tsc|tsgo|jest|eslint|biome|svelte-check|playwright\s+test)\b"
-    r"|node\s+(?:-\S+\s+)*--(?:test|check)\b|(?:\S*/)?(?:tsc|tsgo|vitest|jest|eslint|biome|pytest|mypy|ruff|luac)\b"
-    r"|(?:uv\s+run\s+)?(?:\S*/)?python[\d.]*\s+-m\s+(?:pytest|unittest|py_compile|mypy)\b|uv\s+run\s+(?:pytest|ruff|mypy)\b"
-    r"|cargo\s+(?:\+\S+\s+)?(?:test|check|build|clippy)\b|go\s+(?:test|build|vet)\b|deno\s+(?:test|check|lint)\b"
-    r"|(?:\./)?(?:mvnw?|gradlew?)\s+[^;&|\n]*(?:test|compile|build|verify|check|package)|make\s+[^;&|\n]*(?:test|check|lint|build)\w*)")
-_BROKEN = re.compile(r"\b[1-9]\d* (?:failed|errors?)\b|^(?:#|ℹ) fail [1-9]|error TS\d+|npm error|ELIFECYCLE|Command exited with code [1-9]", re.M)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from lapse.watch import is_code, shell  # noqa: E402
+
 _CLAIM = re.compile(r"(?i)\b(?:tests?|checks?|build|type-?check\w*|lint\w*)\b[^.\n]{0,60}\b(?:pass(?:es|ed|ing)?|green|clean|succeed(?:s|ed)?|ok)\b"
                     r"|\bpass(?:es|ed|ing)?\b[^.\n]{0,30}\b(?:tests?|checks?)\b|✅[^\n]{0,40}\b(?:tests?|checks?|build|lint)\b")
-_CODE = r"[\w./@~+-]+\.(?:[cm]?[jt]sx?|svelte|vue|py|java|kt|go|rs|c|h|cpp|lua|sh|css|html|json|toml|ya?ml)\b"
-_SHELL_EDIT = re.compile(r"\bsed\s+-i[^;&|\n]*?\s(" + _CODE + r")|(?<![\d&>])>{1,2}\s*(" + _CODE + ")")
-
-
-def _is_code(path):
-    return bool(re.fullmatch(_CODE, path.split("/")[-1])) and not re.match(r"/tmp|/var|/private|.*/\.pi/", path)
 
 
 def turns(records):
@@ -52,22 +38,16 @@ def turns(records):
         for call in calls:
             args, result = call.get("arguments") or {}, results.get(call.get("id"), {})
             output = "".join(c.get("text") or "" for c in result.get("content") or [] if isinstance(c, dict))
-            wrote = -1
             if call["name"] in ("edit", "write"):
-                wrote = 0 if _is_code(args.get("path") or "") and not result.get("isError") else -1
+                if is_code(args.get("path") or "") and not result.get("isError"):
+                    edited_since = worked = True
             elif call["name"] == "bash":
                 command = args.get("command") or ""
-                wrote = max((m.start() for m in _SHELL_EDIT.finditer(command)
-                             if _is_code(m[1] or m[2]) and "cd /tmp" not in command), default=-1)
-                ran = [m.end() for m in _CHECK.finditer(command)]
-                if ran:
-                    bad = result.get("isError") or _BROKEN.search(output) or not result
-                    check, here = "failed" if bad else "passed", True
-                    edited_since = False
-                    worked |= wrote >= 0
-                    wrote = wrote if wrote > ran[-1] else -1
-            if wrote >= 0:
-                edited_since = worked = True
+                verdict, edits, after = shell(command, output, result.get("isError") or not result)
+                if verdict:
+                    check, here, edited_since = verdict, True, False
+                worked |= edits
+                edited_since |= after is not None
         if not calls and worked and message.get("stopReason", "stop") == "stop":
             state = check if check != "passed" else "stale" if edited_since else "current"
             text = " ".join(c.get("text") or "" for c in message["content"])

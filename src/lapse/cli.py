@@ -49,19 +49,17 @@ def _check(root, args):
     if args.hook:
         try:
             if json.load(sys.stdin).get("stop_hook_active"):
-                return 0  # already blocked once: never trap the agent in a loop
+                return 0  # already continued once: never trap the agent in a loop
         except (ValueError, AttributeError):
             pass
+        if os.path.exists(os.path.join(root, receipts.STORE, "receipts.json")):
+            print(receipts.follow_up(receipts.describe(receipts.untold(root), receipts.load(root))))
+        return 0
     if args.rerun:
         receipts.rerun_stale(root, stdout=2)  # keep stdout clean for --json
     stored = receipts.load(root)
     results = {claim: receipts.status(r, root) for claim, r in stored.items()}
     bad = {c: v for c, v in results.items() if v[0] != "PASS"}
-    if args.hook:
-        for claim, (state, why) in bad.items():
-            print(f"{state}: {claim} ({'; '.join(why[:3]) or 'command failed'}). "
-                  "Re-run it with `lapse run` or say it is unverified.", file=sys.stderr)
-        return 2 if bad else 0
     if args.json:
         print(json.dumps({c: {"status": s, "reasons": w} for c, (s, w) in results.items()}, indent=1))
     else:
