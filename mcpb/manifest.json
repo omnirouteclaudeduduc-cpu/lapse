@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lapse",
   "display_name": "lapse",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Test and build results that expire when what they depended on changes",
   "long_description": "Runs your verification commands and tells Claude whether their result still holds. Requires Python 3.11 or later. The tools execute commands on your computer.",
   "author": {"name": "lapse contributors"},

@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.3.0 (01/01/2027)
 
 - Le plugin repère seul les modifications de code et les vérifications lancées par Claude.
 - Le hook `Stop` ne bloque plus : il demande une fois à Claude de revérifier et de corriger.
