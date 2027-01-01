@@ -179,9 +179,9 @@ class Session:
             return None  # recorded by lapse: the receipts answer
         if not active or self.told or not (self.edited or self.verdict == "failed"):
             return None
-        self.told = True
         if not self.edited and _ADMITS.search(message):
             return None  # the agent already says so, and may be waiting for a decision
+        self.told = True
         if not self.edited:
             return (f"the last check failed: `{self.command[:300]}`. Fix the cause and run it again, "
                     "or say plainly that it fails and why.")

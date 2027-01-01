@@ -99,3 +99,6 @@ def test_an_agent_that_reports_the_failure_is_left_alone():
         session.edit("/p/a.py")
         session.ran("pytest", failed=True)
         assert bool(session.handed_back(message)) == speaks
+        if not speaks:  # the next request is watched as usual
+            session.edit("/p/a.py")
+            assert "Run it again" in session.handed_back("Restored.")
