@@ -12,8 +12,16 @@ import sys
 if __name__ != "sitecustomize":
     import collections
     import shutil
+    import tempfile
 
     from . import trace
+
+# Compiled packages that open files through Python, or open none: what they read is announced.
+# numpy, pandas and Pillow were checked by reading files with them. Not here because they open files
+# by themselves: lxml, scipy, pyarrow, h5py, polars, opencv, cffi and database drivers.
+_ANNOUNCED = frozenset("""_yaml aiohttp bcrypt charset_normalizer coverage cryptography frozenlist greenlet
+    httptools lazy_object_proxy markupsafe msgpack multidict numpy orjson pandas PIL propcache psutil
+    pydantic_core regex rpds simplejson sqlalchemy tornado ujson websockets wrapt yaml yarl zope""".split())
 
 
 def _install(log_path):
@@ -37,11 +45,19 @@ def _install(log_path):
 
     def native(filename):
         """Compiled code from outside Python itself may open files without telling."""
+        parts = filename.replace("\\", "/").split("/")
+        for site in ("site-packages", "dist-packages"):
+            if site in parts[:-1]:
+                package = parts[parts.index(site) + 1].split(".")[0]
+                if package in _ANNOUNCED and not parts[-1].startswith("_imagingft"):  # FreeType
+                    return False
         path = os.path.normcase(os.path.realpath(filename))
         return not path.startswith(prefixes) or "site-packages" in path or "dist-packages" in path
 
     def spawned(program, argv, count):
         name = os.path.basename(os.fsdecode(program or "")).lower()
+        if name in ("uname", "ldconfig"):  # how the standard library learns about the system
+            return
         flags = []
         for arg in argv[1:]:
             arg = os.fsdecode(arg)
@@ -86,7 +102,8 @@ def _install(log_path):
             elif event == "import" and args[0] in ("_interpreters", "_xxsubinterpreters"):
                 note("X", args[0])
             elif event == "ctypes.dlopen" and args[0] and os.path.dirname(os.fsdecode(args[0])):
-                note("X", args[0])
+                if native(os.fsdecode(args[0])):
+                    note("X", args[0])
             elif event == "subprocess.Popen":
                 announced.append(event)
                 argv = args[1]
@@ -154,6 +171,7 @@ def read(folder, pycache):
         return "it used " + sorted(found["X"])[0]
     if lines.count("S ") < 1 + lines.count("P "):
         return "a Python child started without the recorder"
+    temporary = tuple(os.path.splitdrive(f(tempfile.gettempdir()))[1] + os.sep for f in (os.path.abspath, os.path.realpath))
     opened = collections.Counter(line[2:] for line in lines if line.startswith("R "))
     reads, drives = set(), {os.path.splitdrive(path)[0] for path in found["R"] | found["L"]}
     for path in found["R"]:
@@ -162,6 +180,8 @@ def read(folder, pycache):
         elif os.path.isfile(path):  # bytecode: what matters is its source
             tail = trace.source_of(path, pycache)
             sources = {drive + tail for drive in drives if os.path.isfile(drive + tail)} if tail else ()
+            if not sources and tail and tail.startswith(temporary):
+                continue  # written, run and deleted by the command itself
             if not sources:
                 return f"the source of {path} is unknown"
             reads |= sources
