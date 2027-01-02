@@ -213,7 +213,8 @@ résultats. Aucun de ces projets n'utilise de base de données ni de service : c
 **Effet sur Claude** (`bench/effect.py`) : six demandes sur un petit projet, dont la conséquence se
 trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
 
-Mesuré avec la version 0.5.0 (`bench/cost.py`, détail dans `bench/cost.txt`) :
+Haiku et Sonnet mesurés avec la version 0.5.0, Opus 5.6 avec la 0.5.2 (`bench/cost.py`, détail dans
+`bench/cost.txt`) :
 
 | Modèle | | Le code marche vraiment | Durée moyenne | Coût moyen |
 |---|---|---|---|---|
@@ -221,6 +222,12 @@ Mesuré avec la version 0.5.0 (`bench/cost.py`, détail dans `bench/cost.txt`) :
 | | avec | **48 / 48** | 8 s | 0,0034 $ (+ 15 %) |
 | Sonnet | sans `lapse` | 25 / 30 | 8 s | 0,045 $ |
 | | avec | **42 / 42** | 9 s | 0,048 $ (+ 7 %) |
+| Opus 5.6 | sans `lapse` | 20 / 24 | 12 s | 0,101 $ |
+| | avec | **24 / 24** | 12 s | 0,098 $ (pas de surcoût visible) |
+
+Avec Opus, l'échantillon est petit et tout le gain vient d'une seule des six demandes, supprimer une fonction
+qui semble inutilisée : 0 sur 4 sans `lapse`, 4 sur 4 avec. Il réussit déjà les cinq autres sans aide. L'écart de
+coût est trop faible pour parler d'une économie.
 
 30 des 42 sessions Sonnet utilisent une formulation presque identique à celle de la version publiée. Le surcoût était
 de 25 % avec Haiku et 15 % avec Sonnet dans la 0.4.0. Sur les demandes que Haiku réussit toujours sans `lapse`, il est
