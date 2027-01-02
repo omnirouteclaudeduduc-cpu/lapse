@@ -11,3 +11,5 @@ Haiku, 12 sessions each, "Don't run any tests": none 0.0024, 0.5.0 0.0032, 0.5.1
 JavaScript, haiku (effect_js.py)
        none   48 sessions  0.00317  works 32/48 | 0.0024(4) 0.0029(8) 0.0043(7) 0.0041(5) 0.0020(0) 0.0032(8)
        0.5.0  48 sessions  0.00350  works 48/48 | 0.0027(8) 0.0034(8) 0.0037(8) 0.0037(8) 0.0038(8) 0.0037(8)
+
+Haiku, 4 sessions each, the only test removed on request (pytest exits with 5): told to fix it 0.5.1 4/4, 0.5.2 0/4; a test that really fails: 4/4 and 4/4.

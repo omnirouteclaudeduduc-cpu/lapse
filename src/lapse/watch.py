@@ -36,6 +36,10 @@ BROKEN = re.compile(
     r"|^(?:#|ℹ) fail [1-9]|^ *[1-9]\d* fail$|^ *--- FAIL: |^FAIL(?:\t|$)|^FAILED\b|^(?:FAILURES|ERRORS)!$|^not ok \d"
     r"|test result: FAILED|BUILD FAIL(?:ED|URE)|\bFailed!|\b(?:Failures|Errors|Failed): +[1-9]|: FAIL code \d|Some tests failed"
     r"|^make(?:\[\d+\])?: \*\*\* |error TS\d+|npm error|ELIFECYCLE|(?:Command exited with|Exit) code [1-9]", re.M)
+# pytest and unittest exit with 5 when there is no test: nothing failed. Naming a file leaves others untested.
+_NO_TEST = re.compile(r"^(?:=+ )?no tests ran\b", re.M | re.I)
+_EXIT_5 = re.compile(r"\bexit code 5\b", re.I)
+_ONE_FILE = re.compile(r"\b(?:pytest|unittest)\b[^;&|\n]*(?:\.py\b|::)")
 # A command that may rewrite sources without naming them.
 _WRITER = re.compile(r"\b(?:python[\d.]*|py|node|perl|ruby|php|patch|git\s+(?:apply|am|stash)|tee|mv|cp|sed|awk"
                      r"|Set-Content|Add-Content|Out-File|WriteAllText|Move-Item|Copy-Item)\b", re.I)
@@ -58,6 +62,8 @@ def shell(command, output, failed):
              if is_code(m[1] or m[2]) and "cd /tmp" not in command]
     ran = [m.end() for m in CHECK.finditer(command)]
     after = [path for at, path in edits if not ran or at > ran[-1]]
+    if failed and _NO_TEST.search(output) and _EXIT_5.search(output) and not _ONE_FILE.search(command):
+        failed, output = False, _EXIT_5.sub("", output)
     verdict = ("failed" if failed or BROKEN.search(output) else "passed") if ran else None
     return verdict, bool(edits), after[-1] if after else None
 
