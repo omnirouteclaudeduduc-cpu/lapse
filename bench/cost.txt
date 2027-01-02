@@ -13,3 +13,8 @@ JavaScript, haiku (effect_js.py)
        0.5.0  48 sessions  0.00350  works 48/48 | 0.0027(8) 0.0034(8) 0.0037(8) 0.0037(8) 0.0038(8) 0.0037(8)
 
 Haiku, 4 sessions each, the only test removed on request (pytest exits with 5): told to fix it 0.5.1 4/4, 0.5.2 0/4; a test that really fails: 4/4 and 4/4.
+
+Python, claude-opus-5-6, 0.5.2, 02/01/2027 (cost.py, 3 sessions per request)
+claude-opus-5-6 none   cost 0.09810 sec 12.1 calls 5.5 out 1074 ok 15/18 | per task 0.0864(3) 0.1068(3) 0.1258(3) 0.1160(3) 0.0623(0) 0.0912(3)
+claude-opus-5-6 lapse  cost 0.09848 sec 12.3 calls 4.6 out 1151 ok 18/18 | per task 0.0851(3) 0.0971(3) 0.1165(3) 0.1048(3) 0.0975(3) 0.0899(3)
+First try (effect.py, 1 session per request): none 5/6 at 0.1094, lapse 6/6 at 0.0965. Together: none 20/24 at 0.1009, lapse 24/24 at 0.0980.
