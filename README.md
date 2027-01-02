@@ -84,7 +84,8 @@ linters que Claude lance normalement.
    `lapse` lui demande de régler ce point. Ce n'est ni un blocage ni une erreur : Claude
    poursuit simplement son tour, et une même situation n'est signalée qu'une fois.
 
-Il ne dit rien si aucun code n'a changé, si seuls des commentaires Python ont changé, ou si le projet
+Il ne dit rien si vous demandez de ne pas lancer les tests (en français ou en anglais), si vous refusez la commande,
+si aucun code n'a changé, si seuls des commentaires Python ont changé, ou si le projet
 n'a pas de test. C'est Claude qui lance les commandes, avec vos autorisations habituelles ; `lapse`
 n'exécute rien de lui-même.
 

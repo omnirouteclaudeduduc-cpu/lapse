@@ -7,6 +7,7 @@ sonnet none   18 sessions  0.04473  works 15/18 | 0.0373(3) 0.0473(3) 0.0646(3) 
 sonnet 0.4.0  12 sessions  0.05210  works 11/12 | 0.0418(2) 0.0468(2) 0.0645(2) 0.0495(2) 0.0616(1) 0.0482(2)
 sonnet 0.5.0  12 sessions  0.04754  works 12/12 | 0.0403(2) 0.0502(2) 0.0571(2) 0.0416(2) 0.0532(2) 0.0430(2)
 sonnet 0.5.0  30 sessions  0.04860  works 30/30 | (almost the same wording)
+Haiku, 12 sessions each, "Don't run any tests": none 0.0024, 0.5.0 0.0032, 0.5.1 0.0024; tests not allowed: none 0.0030, 0.5.0 0.0040, 0.5.1 0.0031.
 JavaScript, haiku (effect_js.py)
        none   48 sessions  0.00317  works 32/48 | 0.0024(4) 0.0029(8) 0.0043(7) 0.0041(5) 0.0020(0) 0.0032(8)
        0.5.0  48 sessions  0.00350  works 48/48 | 0.0027(8) 0.0034(8) 0.0037(8) 0.0037(8) 0.0038(8) 0.0037(8)
