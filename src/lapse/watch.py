@@ -250,7 +250,9 @@ class Session:
         if not found or found in self.hinted:
             return None
         self.hinted |= {found, package}
-        return f"lapse: once your edits are done, run `{found[1]}` in {found[0]} before you answer."
+        apart = os.path.normpath(found[0]) != os.path.normpath(_repository(found[0]) or project or found[0])
+        others = ", and the tests of any other package that uses it," if apart else ""
+        return f"lapse: once your edits are done, run `{found[1]}` in {found[0]}{others} before you answer."
 
     def checked(self, command, verdict, project=""):
         self.command, self.verdict, self.folders = command, verdict, _folders(command, project)

@@ -12,6 +12,7 @@
   Gradle, Maven, .NET, PHP, Ruby…) ; il passait pour une réussite.
 - Dans un projet à plusieurs langages ou plusieurs paquets, un test ne valide que les parties qu'il
   couvre, et Claude reçoit la commande de chacune.
+- Dans un dépôt à plusieurs paquets, il rappelle de tester aussi ceux qui utilisent le paquet modifié.
 - Les projets rangés sous `/var` ou `/tmp` sont suivis.
 - Modifier un commentaire Python ne périme plus un résultat.
 - Mode `python` : reste précis avec `numpy`, `pandas`, `psutil` et d'autres modules compilés.

@@ -214,7 +214,8 @@ Sur un petit projet JavaScript du même genre (`bench/effect_js.py`), les tests 
 sur 24 avec Haiku (18 sans `lapse`) et 6 sur 6 avec Sonnet (5 sans).
 
 Quand une demande touche deux parties du projet (Python et JavaScript, ou deux paquets d'un même dépôt), nombre
-de sessions où toutes les suites sont vertes à la fin (`bench/effect_mixed.py`, `bench/effect_packages.py`) :
+de sessions où toutes les suites sont vertes à la fin (`bench/effect_mixed.py`, `bench/effect_packages.py`,
+`bench/effect_dependent.py`) :
 
 | | sans `lapse` | avec |
 |---|---|---|
@@ -222,6 +223,11 @@ de sessions où toutes les suites sont vertes à la fin (`bench/effect_mixed.py`
 | Deux langages, Sonnet | 4 / 6 | 6 / 6 |
 | Deux paquets, Haiku | 1 / 18 | **17 / 18** |
 | Deux paquets, Sonnet | 5 / 6 | 6 / 6 |
+| Un paquet modifié dont un autre dépend, Haiku | 0 / 15 | **26 / 33** |
+| Un paquet modifié dont un autre dépend, Sonnet | 4 / 9 | **8 / 9** |
+
+Dans ce dernier cas, Claude doit chercher qui utilise le paquet et réparer : le coût par session passe de 0,042 à
+0,059 $ avec Sonnet, de 0,002 à 0,005 $ avec Haiku.
 
 Quand les modifications passent par un script du terminal au lieu des outils d'édition, les tests sont
 verts à la fin dans 46 sessions sur 48 avec Haiku (34 sans `lapse`) et 12 sur 12 avec Sonnet (10 sans).

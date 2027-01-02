@@ -92,6 +92,7 @@ def test_the_command_is_given_at_the_first_edit_only(tmp_path):
         session.edit(name, project=str(tmp_path))
         hints.append(session.hint())
     assert [bool(h) for h in hints] == [False, True, False] and "-m pytest -q" in hints[1]
+    assert "other package" not in hints[1]
 
 
 def test_files_rewritten_by_a_script_are_found_with_git(tmp_path):
@@ -273,8 +274,8 @@ def test_a_check_only_settles_the_packages_it_runs(tmp_path, command, where, set
         (tmp_path / package / "package.json").write_text(NPM)
     for file in ("a/src/x.js", "b/src/x.js", "b/src/y.js"):
         session.edit(str(tmp_path / file), project=str(tmp_path))
-        hints.append(bool(session.hint()))
-    assert hints == [True, True, False]
+        hints.append(session.hint())
+    assert hints[2] is None and all("any other package" in hint for hint in hints[:2])
     session.ran(command.replace("{}", str(tmp_path)), project=str(tmp_path / where))
     left = {os.path.relpath(path, tmp_path)[0] for path in session.edited}
     assert left == set("ab") - set(settled)
@@ -289,5 +290,5 @@ def test_one_python_project_gets_one_hint(tmp_path):
         (tmp_path / app / "tests").mkdir(parents=True)
         (tmp_path / app / "tests" / "test_a.py").write_text("")
         session.edit(str(tmp_path / app / "a.py"), project=str(tmp_path))
-        hints.append(bool(session.hint()))
-    assert hints == [True, False]
+        hints.append(session.hint())
+    assert hints[1] is None
