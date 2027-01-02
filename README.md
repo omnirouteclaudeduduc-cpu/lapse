@@ -75,7 +75,8 @@ Demandez ensuite : « Lance les tests de ce projet avec lapse », puis, plus tar
 Il n'y a rien à demander : le plugin repère les modifications de code et les tests, builds ou
 linters que Claude lance normalement.
 
-1. À la première modification dans un langage ou un paquet, il donne à Claude la commande de test du projet (Python, Node, Go,
+1. Avec votre demande, il donne à Claude la commande de test trouvée à la racine du projet, à lancer dans la même
+   réponse que sa dernière modification. Ailleurs, à la première modification dans un langage ou un paquet, il donne à Claude la commande de test du projet (Python, Node, Go,
    Rust, Java, .NET ou `make test`), à lancer avant de répondre.
 2. Quand Claude termine, s'il reste du code non revérifié ou une vérification en échec,
    `lapse` lui demande de régler ce point. Ce n'est ni un blocage ni une erreur : Claude
@@ -213,6 +214,17 @@ trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
 | | avec | **30 / 30** | 30 / 30 | 8 s | 0,0035 $ |
 | Sonnet, 18 sessions de chaque | sans `lapse` | 15 / 18 | 7 / 18 | 9 s | 0,047 $ |
 | | avec | **17 / 18** | 17 / 18 | 9 s | 0,053 $ |
+
+Ce tableau date de la 0.4.0. Depuis la 0.5.0, le surcoût moyen est plus faible (`bench/cost.py`, `bench/cost.txt`) :
+
+| Coût par rapport à une session sans `lapse` | 0.4.0 | 0.5.0 |
+|---|---|---|
+| Sonnet | + 15 % | + 7 % |
+| Haiku | + 25 % | + 15 % |
+| Haiku, seulement les demandes toujours réussies sans `lapse` | + 10 % | + 6 % |
+
+Le reste du surcoût de Haiku paie surtout des réparations : sans `lapse`, le code ne marche que dans 30 sessions sur 48,
+contre 48 sur 48 avec.
 
 Sur un petit projet JavaScript du même genre (`bench/effect_js.py`), les tests sont verts à la fin dans 24 sessions
 sur 24 avec Haiku (18 sans `lapse`) et 6 sur 6 avec Sonnet (5 sans).

@@ -241,6 +241,19 @@ class Session:
             self.edited[path] = project
             self.active = True
 
+    def welcome(self, project):
+        """With a request, the project's test command: known that early, it can go with the last edit
+        and costs no turn of its own."""
+        if self.hinted:
+            return None
+        paths = (os.path.join(project, "any." + suffix) for suffix in ("py", "js", "go", "rs", "java", "cs"))
+        found = next(filter(None, (test_command(path, project) for path in paths)), None)
+        if not found:
+            return None
+        self.hinted.add(found)
+        return (f"lapse: if you edit code, call `{found[1]}` in {found[0]} in the same response as your last edit, "
+                "right after it: no separate turn.")
+
     def hint(self):
         """At the first edit in a language and package, its test command: run before the end, it saves a turn."""
         path, project = list(self.edited.items())[-1] if self.edited else ("", "")

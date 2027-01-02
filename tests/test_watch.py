@@ -303,3 +303,16 @@ def test_a_failure_in_the_background_is_read_at_the_end(tmp_path):
         session.ran("pytest | tail", log=str(log))  # moved there after its timeout
         log.write_text(printed)
         assert bool(session.handed_back()) == speaks
+
+
+def test_the_command_comes_with_the_request(tmp_path):
+    session, project = Session(), str(tmp_path)
+    assert session.welcome(project) is None  # no test here, or only in packages: see hint
+    (tmp_path / "pytest.ini").write_text("")
+    assert "-m pytest -q" in session.welcome(project) and session.welcome(project) is None
+    session.edit("a.py", project=project)
+    assert session.hint() is None
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "package.json").write_text(NPM)
+    session.edit("web/a.js", project=project)
+    assert "npm test" in session.hint()
