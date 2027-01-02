@@ -1,0 +1,36 @@
+# Publishes a release when main holds a version that has none yet.
+name: release
+on:
+  push:
+    branches: [main]
+concurrency: release
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: version
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open(".claude-plugin/plugin.json"))["version"])')
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          known=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          grep -qxF "v$version" <<< "$known" || echo "new=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.new
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - if: steps.version.outputs.new
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y strace
+          pip install -e '.[test]'
+          pytest -q
+          python tools/build.py
+          awk -v title="## ${TAG#v} " 'index($0, "## ") == 1 { on = index($0, title) == 1; next } on' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$TAG" dist/lapse-plugin.zip dist/lapse.mcpb --target "$GITHUB_SHA" --title "lapse ${TAG#v}" --notes-file notes.md
