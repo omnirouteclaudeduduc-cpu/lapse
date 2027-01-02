@@ -59,6 +59,9 @@ def _hook(args):
     """Note what the agent edits and checks; when it stops, tell it once what no longer holds."""
     event = args.get("event", "Stop")
     if event != "Stop":
+        if event == "UserPromptSubmit":
+            hint = SESSION.welcome(args["project"])
+            return json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": hint}}) if hint else "{}"
         if args.get("path"):
             SESSION.edit(args["path"], args.get("before", ""), args["project"])
         if args.get("command"):

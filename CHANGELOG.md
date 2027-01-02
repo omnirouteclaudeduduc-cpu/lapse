@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.5.0
+
+- Le plugin donne la commande de test avec la demande : Claude lance les tests dans la même réponse que
+  sa dernière modification. Surcoût moyen : 7 % avec Sonnet (15 % avant), 15 % avec Haiku (25 % avant).
+
 ## 0.4.0 (02/01/2027)
 
 - Le plugin donne à Claude la commande de test du projet dès la première modification : moins
