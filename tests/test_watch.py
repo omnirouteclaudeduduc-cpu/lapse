@@ -92,6 +92,7 @@ def test_the_command_is_given_at_the_first_edit_only(tmp_path):
         session.edit(name, project=str(tmp_path))
         hints.append(session.hint())
     assert [bool(h) for h in hints] == [False, True, False] and "-m pytest -q" in hints[1]
+    assert "other package" not in hints[1]
 
 
 def test_files_rewritten_by_a_script_are_found_with_git(tmp_path):
@@ -237,3 +238,57 @@ PASSING = [
 def test_a_failure_hidden_by_a_pipe_is_read_in_the_output():
     assert [o for o in FAILING if watch.shell("pytest | tail", o, False)[0] != "failed"] == []
     assert [o for o in PASSING if watch.shell("pytest | tail", o, False)[0] != "passed"] == []
+
+
+def test_a_check_only_settles_the_languages_it_runs(tmp_path):
+    for folder, name in (("api", "pytest.ini"), ("web", "package.json")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / name).write_text(NPM)
+    project, session = str(tmp_path), Session()
+    session.edit("api/a.py", project=project)
+    assert "pytest" in session.hint()
+    session.edit("web/a.js", project=project)
+    assert "npm test" in session.hint()
+    session.edit("web/b.ts", project=project)
+    assert session.hint() is None
+    session.ran("cd api && python3 -m pytest -q", project=project)
+    told = session.handed_back()
+    assert "npm test" in told and "-m pytest" not in told and "a.py" not in told
+    session.ran("npm --prefix web test", project=project)
+    session.edit("web/a.js", project=project)
+    session.edit("api/a.py", project=project)
+    session.ran("make test", project=project)  # may run anything
+    assert session.handed_back() is None
+
+
+@pytest.mark.parametrize("command, where, settled", [
+    ("cd {}/a && npm test", "", "a"), ("npm --prefix b test", "", "b"), ("npm test", "a", "a"),
+    ("npm test", "", "ab"), ("(cd a && npm test); (cd b && npm test)", "", "ab"),
+    ("cd a && npm test && cd ../b && npm test", "", "ab"), ("for d in a b; do cd $d; npm test; done", "", "ab"),
+    ('cd "a" && npm test', "", "a"), ("npm test --workspaces", "", "ab")])
+def test_a_check_only_settles_the_packages_it_runs(tmp_path, command, where, settled):
+    (tmp_path / ".git").mkdir()
+    session, hints = Session(), []
+    for package in "ab":
+        (tmp_path / package / "src").mkdir(parents=True)
+        (tmp_path / package / "package.json").write_text(NPM)
+    for file in ("a/src/x.js", "b/src/x.js", "b/src/y.js"):
+        session.edit(str(tmp_path / file), project=str(tmp_path))
+        hints.append(session.hint())
+    assert hints[2] is None and all("any other package" in hint for hint in hints[:2])
+    session.ran(command.replace("{}", str(tmp_path)), project=str(tmp_path / where))
+    left = {os.path.relpath(path, tmp_path)[0] for path in session.edited}
+    assert left == set("ab") - set(settled)
+    assert bool(session.handed_back()) == bool(left)
+
+
+def test_one_python_project_gets_one_hint(tmp_path):
+    (tmp_path / ".git").mkdir()
+    session, hints = Session(), []
+    (tmp_path / "pyproject.toml").write_text("")
+    for app in ("one", "two"):
+        (tmp_path / app / "tests").mkdir(parents=True)
+        (tmp_path / app / "tests" / "test_a.py").write_text("")
+        session.edit(str(tmp_path / app / "a.py"), project=str(tmp_path))
+        hints.append(session.hint())
+    assert hints[1] is None
