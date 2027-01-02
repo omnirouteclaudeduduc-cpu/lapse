@@ -316,3 +316,39 @@ def test_the_command_comes_with_the_request(tmp_path):
     (tmp_path / "web" / "package.json").write_text(NPM)
     session.edit("web/a.js", project=project)
     assert "npm test" in session.hint()
+
+
+@pytest.mark.parametrize("prompt, declined", [
+    ("Rename x. Don't run any tests.", True), ("do not run the tests", True), ("fix it without running tests", True),
+    ("no need to test", True), ("Skip the tests for now", True), ("Renomme x, ne lance pas les tests", True),
+    ("corrige sans lancer les tests", True), ("pas besoin de tester", True), ("inutile de relancer les tests", True),
+    ("n'exécute aucun test", True), ("ne pas lancer de tests", True),
+    ("ne teste pas", True), ("don't test it", True), ("don't bother running the tests", True), ("ne fais pas de tests", True),
+    ("refactor without breaking the tests", False), ("the script don't run on Windows", False), ("don't run the migration", False),
+    ("sans casser les tests", False), ("la page ne lance pas la vidéo", False), ("the tests don't check this", False),
+    ("Fix the failing tests", False), ("run the tests", False), ("why don't the tests pass?", False),
+    ("the tests don't pass", False), ("lance les tests", False), ("don't forget to run the tests", False),
+    ("do not stop before the tests pass", False), ("n'oublie pas de lancer les tests", False)])
+def test_a_request_without_tests_is_respected(tmp_path, prompt, declined):
+    (tmp_path / "pytest.ini").write_text("")
+    session, project = Session(), str(tmp_path)
+    assert (session.welcome(project, prompt) is None) == declined
+    session.edit("a.py", project=project)
+    assert session.hint() is None and (session.handed_back() is None) == declined
+    if declined:  # for that request only
+        assert session.welcome(project, "now rename y")
+        session.edit("b.py", project=project)
+        assert session.handed_back()
+
+
+def test_a_refused_check_is_not_asked_for_again(tmp_path):
+    (tmp_path / "pytest.ini").write_text("")
+    session, project = Session(), str(tmp_path)
+    session.edit("a.py", project=project)
+    session.trying("python3 -m pytest -q")
+    assert session.handed_back() is None
+    session.edit("a.py", project=project)
+    session.trying("pytest")
+    session.ran("pytest", project=project)
+    session.edit("a.py", project=project)
+    assert session.handed_back()

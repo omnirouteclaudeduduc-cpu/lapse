@@ -1,5 +1,21 @@
 {
  "hooks": {
+  "SessionStart": [
+   {
+    "matcher": "clear|compact",
+    "hooks": [
+     {
+      "type": "mcp_tool",
+      "server": "plugin:lapse:lapse",
+      "tool": "lapse_hook",
+      "input": {
+       "project": "${cwd}",
+       "event": "SessionStart"
+      }
+     }
+    ]
+   }
+  ],
   "UserPromptSubmit": [
    {
     "hooks": [
@@ -9,7 +25,25 @@
       "tool": "lapse_hook",
       "input": {
        "project": "${cwd}",
-       "event": "UserPromptSubmit"
+       "event": "UserPromptSubmit",
+       "prompt": "${prompt}"
+      }
+     }
+    ]
+   }
+  ],
+  "PreToolUse": [
+   {
+    "matcher": "Bash|PowerShell",
+    "hooks": [
+     {
+      "type": "mcp_tool",
+      "server": "plugin:lapse:lapse",
+      "tool": "lapse_hook",
+      "input": {
+       "project": "${cwd}",
+       "event": "PreToolUse",
+       "command": "${tool_input.command}"
       }
      }
     ]
