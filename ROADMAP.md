@@ -19,6 +19,8 @@
   sur 30, contre aucune).
 - Demander de ne lancer que les tests utiles si la suite est lente : Claude n'en tient pas compte.
 - Lancer les tests par le plugin lui-même à la fin du tour : plus cher que de les joindre à la modification.
+- Donner d'emblée les commandes de tous les paquets d'un dépôt : 2 à 4 % de gain, mais moins d'erreurs
+  réparées dans les paquets voisins.
 - Répéter la commande de test à chaque demande : aucun gain mesuré.
 
 ## À faire, par ordre de priorité

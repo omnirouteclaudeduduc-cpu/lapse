@@ -76,7 +76,7 @@ def _python_tests(folder):
         return None
     if os.path.exists(os.path.join(folder, "uv.lock")):
         return "uv run pytest -q"
-    inside = ".venv\\Scripts\\python.exe" if os.name == "nt" else ".venv/bin/python"
+    inside = ".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python"
     python = inside if os.path.exists(os.path.join(folder, inside)) else "python" if os.name == "nt" else "python3"
     return f"{python} -m pytest -q"
 
@@ -205,6 +205,15 @@ def _only_comments(path, before):
     return code is not None and code == receipts.compiled(_text(path))
 
 
+# "Don't run the tests", "no need to test", "sans lancer les tests", "ne lance pas les tests"...
+_DECLINED = re.compile(
+    r"(?<!why )\b(?:don['’]?t|do not|without|no need to|skip|avoid)\s+(?:(?:to|even|bother|try|need|any|the)\s+){0,3}"
+    r"(?:(?:re-?)?run(?:ning)?\s+(?:any|the|unit|my|all)?\s*(?:tests?|checks?|anything|pytest|suite)\b|tests?\b|testing\b)"
+    r"|\b(?:sans|(?:pas\s+besoin|inutile)\s+(?:de\s+|d['’]))\s*(?:les?\s+|aucun\s+)?(?:(?:re)?lancer|exécuter|(?:re)?tester|tests?\b)"
+    r"|\b(?:ne\s+|n['’])(?:me\s+)?(?:(?:re)?lance[rz]?|exécute[rz]?|(?:re)?teste[rz]?|fai[st]|faites)\s+(?:pas|aucun)\b.{0,12}\btests?\b"
+    r"|\bne\s+(?:re)?teste[rz]?\s+(?:pas|rien)|\bne\s+(?:pas|rien)\s+(?:(?:re)?lancer|exécuter|(?:re)?tester)", re.I)
+
+
 def rewritten(project, since):
     """Files that differ from the last commit and were written after `since`, according to git."""
     try:
@@ -232,6 +241,8 @@ class Session:
         self.log = ""           # what a check in the background prints
         self.folders = {""}     # where the last check ran
         self.hinted = set()     # (language, package) and test commands already given
+        self.declined = False   # the user does not want checks for this request
+        self.tried = False      # a check was asked for, and has not run: refused, most likely
         self.told = False       # this situation was already reported
 
     def edit(self, path, before="", project=""):
@@ -241,10 +252,14 @@ class Session:
             self.edited[path] = project
             self.active = True
 
-    def welcome(self, project):
+    def trying(self, command):
+        self.tried = self.tried or bool(CHECK.search(command))
+
+    def welcome(self, project, prompt=""):
         """With a request, the project's test command: known that early, it can go with the last edit
         and costs no turn of its own."""
-        if self.hinted:
+        self.declined, self.tried = bool(_DECLINED.search(prompt)), False
+        if self.hinted or self.declined:
             return None
         paths = (os.path.join(project, "any." + suffix) for suffix in ("py", "js", "go", "rs", "java", "cs"))
         found = next(filter(None, (test_command(path, project) for path in paths)), None)
@@ -257,6 +272,8 @@ class Session:
     def hint(self):
         """At the first edit in a language and package, its test command: run before the end, it saves a turn."""
         path, project = list(self.edited.items())[-1] if self.edited else ("", "")
+        if self.declined:
+            return None
         package = (_language(path), _package(path, project)) if path else None
         if not path or package in self.hinted:
             return None
@@ -269,6 +286,7 @@ class Session:
         return f"lapse: once your edits are done, run `{found[1]}` in {found[0]}{others} before you answer."
 
     def checked(self, command, verdict, project=""):
+        self.tried = False
         self.command, self.verdict, self.folders = command, verdict, _folders(command, project)
         self.edited = {path: project for path, project in self.edited.items()
                        if not _covers(command, self.folders, path, project) and test_command(path, project)}
@@ -295,6 +313,8 @@ class Session:
         active, self.active = self.active, False
         if self.verdict == "started" and BROKEN.search(_text(self.log)):
             self.verdict = "failed"
+        if self.declined or self.tried:
+            return None
         if self.verdict is None:
             return None  # recorded by lapse: the receipts answer
         if not active or self.told or not (self.edited or self.verdict == "failed"):

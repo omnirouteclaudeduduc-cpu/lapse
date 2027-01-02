@@ -31,7 +31,7 @@ TOOLS = [
     {"name": "lapse_hook", "description": "Used by the plugin's hooks. Prefer lapse_check.",
      "inputSchema": {"type": "object", "required": ["project"], "properties": {
          name: {"type": "string"} for name in (
-             "project", "event", "path", "before", "command", "output", "background", "log", "stop_hook_active")}}},
+             "project", "event", "prompt", "path", "before", "command", "output", "background", "log", "stop_hook_active")}}},
     {"name": "lapse_forget", "description": "Drop a recorded claim.",
      "inputSchema": {"type": "object", "required": ["project", "claim"], "properties": {
          "project": _PROJECT, "claim": {"type": "string"}}}},
@@ -60,8 +60,14 @@ def _hook(args):
     event = args.get("event", "Stop")
     if event != "Stop":
         if event == "UserPromptSubmit":
-            hint = SESSION.welcome(args["project"])
+            hint = SESSION.welcome(args["project"], args.get("prompt", ""))
             return json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": hint}}) if hint else "{}"
+        if event == "SessionStart":  # cleared or compacted: what was said is forgotten
+            SESSION.hinted.clear()
+            return "{}"
+        if event == "PreToolUse":
+            SESSION.trying(args.get("command", ""))
+            return "{}"
         if args.get("path"):
             SESSION.edit(args["path"], args.get("before", ""), args["project"])
         if args.get("command"):

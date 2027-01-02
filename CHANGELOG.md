@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.5.1 (02/01/2027)
+
+- Si vous demandez de ne pas lancer les tests, ou si vous refusez la commande, le plugin n'insiste plus.
+- Windows : la commande donnée pour un environnement `.venv` marche aussi dans Git Bash.
+- Après `/clear` ou un résumé de la conversation, la commande de test est redonnée.
+
 ## 0.5.0 (02/01/2027)
 
 - Le plugin donne la commande de test avec la demande : Claude lance les tests dans la même réponse que
