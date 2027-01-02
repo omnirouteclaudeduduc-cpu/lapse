@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.5.2 (02/01/2027)
+
+- S'il ne reste aucun test dans le projet (`pytest` ou `unittest`, code de sortie 5), le plugin ne le prend
+  plus pour un échec à corriger : il poussait Claude à ajouter un test sans attendre votre réponse.
+
 ## 0.5.1 (02/01/2027)
 
 - Si vous demandez de ne pas lancer les tests, ou si vous refusez la commande, le plugin n'insiste plus.

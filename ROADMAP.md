@@ -9,6 +9,7 @@
 - Réduire le surcoût (`strace --seccomp-bpf`, bytecode conservé).
 - Mode `python` pour Windows et macOS.
 - Ignorer les commentaires Python.
+- Essayer les hooks dans une vraie session sous Windows 11 (0.5.1).
 
 ## Essayé et abandonné
 
@@ -27,7 +28,8 @@
 
 1. **Mesurer l'effet sur du vrai travail** : sessions longues, projets réels, et gêne ressentie. La
    mesure actuelle porte sur un petit projet choisi par l'auteur.
-2. **Essayer les hooks sous Windows et l'extension dans Claude Desktop**, sur une vraie machine.
+2. **Finir l'essai sous Windows** (outil PowerShell, modifications par Edit ou Write ; le reste marche) et
+   essayer l'extension `.mcpb` dans Claude Desktop.
 3. **Node sous Windows et macOS**, seulement si le besoin apparaît : la plupart des outils Node lancent
    un programme natif (esbuild, swc), que ce principe ne peut pas suivre.
 4. **Étendre aux observations de l'agent** : périmer aussi « j'ai lu ce fichier » ou

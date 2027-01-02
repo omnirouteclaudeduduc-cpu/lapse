@@ -97,6 +97,7 @@
        "project": "${cwd}",
        "event": "PostToolUseFailure",
        "command": "${tool_input.command}",
+       "output": "${error}",
        "background": "${tool_input.run_in_background}"
       }
      }

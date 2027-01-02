@@ -173,8 +173,10 @@ Sans le plugin, un hook `Stop` de Claude Code peut le rappeler (`.claude/setting
 ```
 
 Il demande **une fois** à Claude de régler chaque résultat périmé ou en échec, sans le bloquer. Les
-hooks du plugin sont vérifiés dans de vraies sessions Claude Code sous Linux. Sous Windows,
-le serveur du plugin démarre dans Claude Desktop ; les hooks n'y ont pas été essayés. L'extension
+hooks du plugin sont vérifiés dans de vraies sessions Claude Code sous Linux. Sous Windows 11, une
+session réelle dans l'application de bureau (0.5.1, petit projet Python) a montré que le plugin donne la
+bonne commande de test, voit une modification faite par un script et relance Claude après un échec, sans
+erreur. L'outil PowerShell et les modifications par Edit ou Write n'y ont pas été essayés. L'extension
 `.mcpb` n'a **pas été essayée dans l'application**.
 
 Un résultat enregistré en ligne de commande puis vérifié par Claude peut apparaître `STALE` parce

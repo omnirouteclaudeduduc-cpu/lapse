@@ -352,3 +352,16 @@ def test_a_refused_check_is_not_asked_for_again(tmp_path):
     session.ran("pytest", project=project)
     session.edit("a.py", project=project)
     assert session.handed_back()
+
+
+@pytest.mark.parametrize("command, output, verdict", [
+    ("python -m pytest -q", "Exit code 5\n\nno tests ran in 0.00s", "passed"),
+    ("python -m pytest", "Exit code 5\ncollected 0 items\n\n==== no tests ran in 0.01s ====", "passed"),
+    ("python -m unittest", "Exit code 5\nRan 0 tests in 0.000s\n\nNO TESTS RAN", "passed"),
+    ("python -m pytest -q -k typo", "Exit code 5\n\n1 deselected in 0.00s", "failed"),
+    ("python -m pytest -q tests/test_a.py", "Exit code 5\n\nno tests ran in 0.00s", "failed"),
+    ("python -m pytest -q tets", "Exit code 4\nERROR: file or directory not found: tets\n\nno tests ran in 0.00s", "failed"),
+    ("npm test; python -m pytest -q", "Exit code 5\n2 failed\n\nno tests ran in 0.00s", "failed"),
+])
+def test_a_project_left_without_tests_is_not_a_failure(command, output, verdict):
+    assert watch.shell(command, output, True)[0] == verdict
