@@ -1,6 +1,8 @@
 # lapse
 
-[![tests](https://github.com/omnirouteclaudeduduc-cpu/lapse/actions/workflows/ci.yml/badge.svg)](https://github.com/omnirouteclaudeduduc-cpu/lapse/actions/workflows/ci.yml)
+[![Linux et Windows](https://github.com/omnirouteclaudeduduc-cpu/lapse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/omnirouteclaudeduduc-cpu/lapse/actions/workflows/ci.yml) [![macOS](https://github.com/omnirouteclaudeduduc-cpu/lapse/actions/workflows/macos.yml/badge.svg?branch=main)](https://github.com/omnirouteclaudeduduc-cpu/lapse/actions/workflows/macos.yml)
+
+Le badge macOS passe au rouge quand GitHub n'a pas de machine libre : les tests n'ont alors pas tourné.
 
 **A passing check stays valid until something it actually observed changes.**
 
@@ -76,8 +78,8 @@ Il n'y a rien à demander : le plugin repère les modifications de code et les t
 linters que Claude lance normalement.
 
 1. Avec votre demande, il donne à Claude la commande de test trouvée à la racine du projet, à lancer dans la même
-   réponse que sa dernière modification. Ailleurs, à la première modification dans un langage ou un paquet, il donne à Claude la commande de test du projet (Python, Node, Go,
-   Rust, Java, .NET ou `make test`), à lancer avant de répondre.
+   réponse que sa dernière modification. Si les tests sont rangés par langage ou par paquet, il donne la commande de
+   chacun à la première modification. Projets reconnus : Python, Node, Go, Rust, Java, .NET ou `make test`.
 2. Quand Claude termine, s'il reste du code non revérifié ou une vérification en échec,
    `lapse` lui demande de régler ce point. Ce n'est ni un blocage ni une erreur : Claude
    poursuit simplement son tour, et une même situation n'est signalée qu'une fois.
@@ -170,7 +172,7 @@ Sans le plugin, un hook `Stop` de Claude Code peut le rappeler (`.claude/setting
 ```
 
 Il demande **une fois** à Claude de régler chaque résultat périmé ou en échec, sans le bloquer. Les
-hooks du plugin ont été vérifiés dans de vraies sessions Claude Code 2.1.358 sous Linux. Sous Windows,
+hooks du plugin sont vérifiés dans de vraies sessions Claude Code sous Linux. Sous Windows,
 le serveur du plugin démarre dans Claude Desktop ; les hooks n'y ont pas été essayés. L'extension
 `.mcpb` n'a **pas été essayée dans l'application**.
 
@@ -208,26 +210,23 @@ résultats. Aucun de ces projets n'utilise de base de données ni de service : c
 **Effet sur Claude** (`bench/effect.py`) : six demandes sur un petit projet, dont la conséquence se
 trouve dans un fichier que la demande ne nomme pas. Aucune ne parle de tests.
 
-| Modèle | | Le code marche vraiment | Terminé sur une vérification réussie | Durée médiane | Coût moyen |
-|---|---|---|---|---|---|
-| Haiku, 30 sessions de chaque | sans `lapse` | 21 / 30 | 9 / 30 | 6 s | 0,0029 $ |
-| | avec | **30 / 30** | 30 / 30 | 8 s | 0,0035 $ |
-| Sonnet, 18 sessions de chaque | sans `lapse` | 15 / 18 | 7 / 18 | 9 s | 0,047 $ |
-| | avec | **17 / 18** | 17 / 18 | 9 s | 0,053 $ |
+Mesuré avec la version 0.5.0 (`bench/cost.py`, détail dans `bench/cost.txt`) :
 
-Ce tableau date de la 0.4.0. Depuis la 0.5.0, le surcoût moyen est plus faible (`bench/cost.py`, `bench/cost.txt`) :
+| Modèle | | Le code marche vraiment | Durée moyenne | Coût moyen |
+|---|---|---|---|---|
+| Haiku | sans `lapse` | 30 / 48 | 6 s | 0,0029 $ |
+| | avec | **48 / 48** | 8 s | 0,0034 $ (+ 15 %) |
+| Sonnet | sans `lapse` | 25 / 30 | 8 s | 0,045 $ |
+| | avec | **42 / 42** | 9 s | 0,048 $ (+ 7 %) |
 
-| Coût par rapport à une session sans `lapse` | 0.4.0 | 0.5.0 |
-|---|---|---|
-| Sonnet | + 15 % | + 7 % |
-| Haiku | + 25 % | + 15 % |
-| Haiku, seulement les demandes toujours réussies sans `lapse` | + 10 % | + 6 % |
+30 des 42 sessions Sonnet utilisent une formulation presque identique à celle de la version publiée. Le surcoût était
+de 25 % avec Haiku et 15 % avec Sonnet dans la 0.4.0. Sur les demandes que Haiku réussit toujours sans `lapse`, il est
+de 6 % : le reste paie surtout des réparations.
 
-Le reste du surcoût de Haiku paie surtout des réparations : sans `lapse`, le code ne marche que dans 30 sessions sur 48,
-contre 48 sur 48 avec.
+Sur un petit projet JavaScript du même genre (`bench/effect_js.py`), avec Haiku, les tests sont verts à la fin dans
+125 sessions sur 126 (50 sur 72 sans `lapse`).
 
-Sur un petit projet JavaScript du même genre (`bench/effect_js.py`), les tests sont verts à la fin dans 24 sessions
-sur 24 avec Haiku (18 sans `lapse`) et 6 sur 6 avec Sonnet (5 sans).
+Les mesures qui suivent datent de la 0.4.0.
 
 Quand une demande touche deux parties du projet (Python et JavaScript, ou deux paquets d'un même dépôt), nombre
 de sessions où toutes les suites sont vertes à la fin (`bench/effect_mixed.py`, `bench/effect_packages.py`,
@@ -250,7 +249,7 @@ verts à la fin dans 46 sessions sur 48 avec Haiku (34 sans `lapse`) et 12 sur 1
 
 À lire avec prudence : les demandes ont été choisies par l'auteur pour avoir une conséquence cachée
 qu'un test existant révèle. C'est le cas favorable à `lapse` ; sans test qui couvre le changement, il
-n'apporte rien. Le détail par demande est dans `bench/effect.txt`.
+n'apporte rien. Le détail de la 0.4.0 est dans `bench/effect.txt`.
 
 Coût observé (secondes, sous Linux) :
 
