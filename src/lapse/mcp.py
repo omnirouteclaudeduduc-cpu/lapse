@@ -31,7 +31,7 @@ TOOLS = [
     {"name": "lapse_hook", "description": "Used by the plugin's hooks. Prefer lapse_check.",
      "inputSchema": {"type": "object", "required": ["project"], "properties": {
          name: {"type": "string"} for name in (
-             "project", "event", "path", "before", "command", "output", "background", "stop_hook_active")}}},
+             "project", "event", "path", "before", "command", "output", "background", "log", "stop_hook_active")}}},
     {"name": "lapse_forget", "description": "Drop a recorded claim.",
      "inputSchema": {"type": "object", "required": ["project", "claim"], "properties": {
          "project": _PROJECT, "claim": {"type": "string"}}}},
@@ -63,7 +63,7 @@ def _hook(args):
             SESSION.edit(args["path"], args.get("before", ""), args["project"])
         if args.get("command"):
             SESSION.ran(args["command"], args.get("output", ""), event == "PostToolUseFailure",
-                        args.get("background") == "true", args["project"])
+                        args.get("background") == "true", args["project"], args.get("log", ""))
         hint = SESSION.hint()
         if hint:
             return json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": hint}})
