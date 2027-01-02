@@ -124,3 +124,8 @@ def test_versions_agree():
     assert read("mcpb/manifest.json")["version"] == lapse.__version__
     for name in ("hooks/hooks.json", ".claude-plugin/marketplace.json"):
         read(name)
+
+
+def test_this_version_has_release_notes():
+    with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as handle:
+        assert any(line.split()[:2] == ["##", lapse.__version__] for line in handle)  # release.yml needs them

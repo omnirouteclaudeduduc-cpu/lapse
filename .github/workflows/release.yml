@@ -31,6 +31,6 @@ jobs:
           pip install -e '.[test]'
           pytest -q
           python tools/build.py
-          awk -v title="## ${TAG#v} " 'index($0, "## ") == 1 { on = index($0, title) == 1; next } on' CHANGELOG.md > notes.md
+          awk -v version="${TAG#v}" '$1 == "##" { on = $2 == version; next } on' CHANGELOG.md > notes.md
           test -s notes.md
           gh release create "$TAG" dist/lapse-plugin.zip dist/lapse.mcpb --target "$GITHUB_SHA" --title "lapse ${TAG#v}" --notes-file notes.md
