@@ -29,7 +29,8 @@
        "event": "PostToolUse",
        "command": "${tool_input.command}",
        "background": "${tool_input.run_in_background}",
-       "output": "${tool_response.stdout}"
+       "output": "${tool_response.stdout}",
+       "log": "${tool_response.backgroundOutputPath}"
       }
      }
     ]

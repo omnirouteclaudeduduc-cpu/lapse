@@ -229,6 +229,7 @@ class Session:
         self.command, self.verdict = None, "never"
         self.edited = {}        # files edited since the last check, in order, and their project
         self.active = False     # code was edited since the agent last handed back
+        self.log = ""           # what a check in the background prints
         self.folders = {""}     # where the last check ran
         self.hinted = set()     # (language, package) and test commands already given
         self.told = False       # this situation was already reported
@@ -260,12 +261,14 @@ class Session:
                        if not _covers(command, self.folders, path, project) and test_command(path, project)}
         self.told = False
 
-    def ran(self, command, output="", failed=False, background=False, project=""):
+    def ran(self, command, output="", failed=False, background=False, project="", log=""):
         verdict, edits, after = shell(command, output, failed)
+        background = background or os.path.isfile(log)  # also when it was moved there for being slow
         if _LAPSE.search(command):
             self.checked(command, None)
         elif verdict:
             self.checked(command, "started" if background else verdict, project)
+            self.log = log
             self.active |= edits
         if after:
             self.edit(after, project=project)
@@ -277,6 +280,8 @@ class Session:
     def handed_back(self):
         """What to tell the agent when it stops, or None. Each situation is reported once."""
         active, self.active = self.active, False
+        if self.verdict == "started" and BROKEN.search(_text(self.log)):
+            self.verdict = "failed"
         if self.verdict is None:
             return None  # recorded by lapse: the receipts answer
         if not active or self.told or not (self.edited or self.verdict == "failed"):

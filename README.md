@@ -85,6 +85,10 @@ Il ne dit rien si aucun code n'a changé, si seuls des commentaires Python ont c
 n'a pas de test. C'est Claude qui lance les commandes, avec vos autorisations habituelles ; `lapse`
 n'exécute rien de lui-même.
 
+Quand la suite de tests est lente, Claude l'attend : avec une suite de 2 min 30, une petite demande passe de
+quelques secondes à 3 à 6 minutes. Si ce temps vous gêne, dites à Claude quels tests lancer ou désactivez le plugin
+dans ce projet.
+
 Limites : les modifications sont repérées par les outils d'édition de Claude, `sed -i`, les
 redirections `>` et, dans un dépôt Git, les sources qu'un script lancé par Claude a réécrites. Hors
 d'un dépôt Git, ou si la même commande crée aussi le commit, un tel script passe inaperçu. Ce suivi reste en mémoire :

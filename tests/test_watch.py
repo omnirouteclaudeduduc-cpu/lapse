@@ -292,3 +292,14 @@ def test_one_python_project_gets_one_hint(tmp_path):
         session.edit(str(tmp_path / app / "a.py"), project=str(tmp_path))
         hints.append(session.hint())
     assert hints[1] is None
+
+
+def test_a_failure_in_the_background_is_read_at_the_end(tmp_path):
+    log = tmp_path / "task.output"
+    for printed, speaks in (("", False), ("3 passed", False), ("1 failed, 2 passed", True)):
+        log.write_text("")
+        session = Session()
+        session.edit("/p/a.py")
+        session.ran("pytest | tail", log=str(log))  # moved there after its timeout
+        log.write_text(printed)
+        assert bool(session.handed_back()) == speaks

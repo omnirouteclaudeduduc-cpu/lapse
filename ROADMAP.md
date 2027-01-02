@@ -17,6 +17,7 @@
   fichiers de données.
 - Se taire quand Claude dit lui-même que le test échoue : Haiku s'arrête alors sans corriger (4 sessions
   sur 30, contre aucune).
+- Demander de ne lancer que les tests utiles si la suite est lente : Claude n'en tient pas compte.
 - Répéter la commande de test à chaque demande : aucun gain mesuré.
 
 ## À faire, par ordre de priorité
